@@ -72,6 +72,24 @@ void main() {
     });
   });
 
+  test('balance: pemasukan − pengeluaran dalam rentang bulan', () async {
+    final gaji = (await db.watchCategories(TxType.income).first).first.id;
+    final transport = (await db.watchCategories(TxType.expense).first)
+        .firstWhere((c) => c.name == 'Transport')
+        .id;
+    Future<void> add(int amount, TxType type, int cat, DateTime d) =>
+        db.addTransaction(amount: amount, type: type, categoryId: cat, date: d);
+    final dec = DateTime(2026, 12), jan = DateTime(2027, 1);
+
+    expect(await db.balance(dec, jan), 0);
+    await add(360000, TxType.income, gaji, DateTime(2026, 12, 1));
+    await add(295000, TxType.expense, transport, DateTime(2026, 12, 3));
+    await add(85000, TxType.expense, makanId, DateTime(2026, 12, 31, 23, 59));
+    await add(
+        999000, TxType.expense, makanId, DateTime(2027, 1, 1)); // bulan lain
+    expect(await db.balance(dec, jan), -20000);
+  });
+
   test('migrasi v1 -> v2: data lama tetap utuh dan tabel budgets tersedia',
       () async {
     // Skema v1 persis seperti yang dibuat Drift sebelum fitur anggaran.

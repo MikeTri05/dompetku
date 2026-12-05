@@ -141,4 +141,55 @@ void main() {
       expect(RupiahInputFormatter.format(0), '');
     });
   });
+
+  group('defisit', () {
+    final dec = DateTime(2026, 12);
+
+    test('kontribusi saldo: +pemasukan, −pengeluaran, 0 di luar bulan', () {
+      expect(
+          balanceContribution(
+              type: TxType.income,
+              amount: 360000,
+              date: DateTime(2026, 12, 1),
+              month: dec),
+          360000);
+      expect(
+          balanceContribution(
+              type: TxType.expense,
+              amount: 85000,
+              date: DateTime(2026, 12, 31, 23),
+              month: dec),
+          -85000);
+      expect(
+          balanceContribution(
+              type: TxType.expense,
+              amount: 85000,
+              date: DateTime(2027, 1, 1),
+              month: dec),
+          0);
+    });
+
+    test('pesan hanya saat saldo berubah dari >= 0 menjadi minus', () {
+      // Contoh: gaji 360rb, transport 295rb (saldo 65rb), lalu makan 85rb.
+      expect(deficitCrossingMessage(balanceBefore: 65000, balanceAfter: -20000),
+          'Pengeluaran bulan ini melebihi pemasukan · saldo −Rp 20.000');
+      expect(deficitCrossingMessage(balanceBefore: 0, balanceAfter: -1),
+          isNotNull);
+      expect(
+          deficitCrossingMessage(balanceBefore: -20000, balanceAfter: -50000),
+          isNull);
+      expect(deficitCrossingMessage(balanceBefore: 65000, balanceAfter: 0),
+          isNull);
+      expect(deficitCrossingMessage(balanceBefore: -20000, balanceAfter: 10000),
+          isNull);
+    });
+
+    test('anggaran vs pemasukan', () {
+      expect(budgetOverIncome(totalBudget: 400000, income: 360000), 40000);
+      expect(budgetOverIncome(totalBudget: 350000, income: 360000), isNull);
+      expect(budgetOverIncome(totalBudget: 360000, income: 360000), isNull);
+      expect(budgetOverIncome(totalBudget: 400000, income: 0),
+          isNull); // belum gajian
+    });
+  });
 }

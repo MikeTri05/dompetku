@@ -127,18 +127,41 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     }
     // Peringatan anggaran bersifat tambahan: kegagalannya tidak boleh
     // membatalkan transaksi yang sudah tersimpan.
-    String? warning;
-    try {
-      warning = await _budgetWarning(db);
-    } catch (_) {}
+    final warnings = <String>[];
+    for (final check in [_deficitWarning, _budgetWarning]) {
+      try {
+        final w = await check(db);
+        if (w != null) warnings.add(w);
+      } catch (_) {}
+    }
     // _saving dibiarkan true agar tombol tetap nonaktif selama animasi keluar.
     if (mounted) Navigator.of(context).pop();
-    if (warning != null) {
+    if (warnings.isNotEmpty) {
       messenger.showSnackBar(SnackBar(
-        content: Text(warning),
-        duration: const Duration(seconds: 5),
+        content: Text(warnings.join('\n')),
+        duration: const Duration(seconds: 6),
       ));
     }
+  }
+
+  /// Dipanggil SETELAH transaksi tersimpan. Pesan bila transaksi ini membuat
+  /// saldo bulannya berubah dari >= 0 menjadi minus.
+  Future<String?> _deficitWarning(AppDatabase db) async {
+    final month = DateTime(_date.year, _date.month);
+    final after =
+        await db.balance(month, DateTime(_date.year, _date.month + 1));
+    final old = widget.existing?.tx;
+    final before = after -
+        balanceContribution(
+            type: _type, amount: _amount, date: _date, month: month) +
+        (old == null
+            ? 0
+            : balanceContribution(
+                type: old.type,
+                amount: old.amount,
+                date: old.date,
+                month: month));
+    return deficitCrossingMessage(balanceBefore: before, balanceAfter: after);
   }
 
   /// Dipanggil SETELAH transaksi tersimpan. Mengembalikan pesan bila transaksi

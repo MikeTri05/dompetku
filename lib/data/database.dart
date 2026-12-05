@@ -185,6 +185,21 @@ class AppDatabase extends _$AppDatabase {
     return row.read(total) ?? 0;
   }
 
+  /// Saldo (pemasukan − pengeluaran) dalam rentang [start, end).
+  Future<int> balance(DateTime start, DateTime end) async {
+    final row = await customSelect(
+      'SELECT COALESCE(SUM(CASE WHEN type = ? THEN amount ELSE -amount END), 0) AS b '
+      'FROM transactions WHERE date >= ? AND date < ?',
+      variables: [
+        Variable.withInt(TxType.income.index),
+        Variable.withDateTime(start),
+        Variable.withDateTime(end),
+      ],
+      readsFrom: {transactions},
+    ).getSingle();
+    return row.read<int>('b');
+  }
+
   // ---------- Transaksi ----------
 
   /// Transaksi dalam rentang [start, end), terbaru dulu.

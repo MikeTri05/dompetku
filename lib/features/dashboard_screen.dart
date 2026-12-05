@@ -132,7 +132,7 @@ class _BalanceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const labelStyle = TextStyle(fontSize: 12, color: Color(0xFFD6E6E2));
+    const labelStyle = TextStyle(fontSize: 12, color: Color(0xDDFFFFFF));
     Widget pill(String label, int value) => Expanded(
           child: Container(
             padding: const EdgeInsets.all(12),
@@ -158,15 +158,50 @@ class _BalanceCard extends StatelessWidget {
           ),
         );
 
-    return Container(
+    final deficit = summary.balance < 0;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 250),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-          color: AppColors.primary, borderRadius: BorderRadius.circular(20)),
+          color: deficit ? AppColors.expense : AppColors.primary,
+          borderRadius: BorderRadius.circular(20)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Saldo bersih',
-              style: TextStyle(fontSize: 13, color: Color(0xFFD6E6E2))),
+          Row(children: [
+            Text(deficit ? 'Defisit' : 'Saldo bersih',
+                style: const TextStyle(fontSize: 13, color: Color(0xDDFFFFFF))),
+            if (deficit) ...[
+              const SizedBox(width: 8),
+              // Badge mengisi sisa lebar (rata kanan) dan memotong teks bila
+              // ruang tidak cukup, mis. HP kecil dengan ukuran huruf besar.
+              Flexible(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.warning_amber_rounded,
+                          size: 14, color: Colors.white),
+                      SizedBox(width: 4),
+                      Flexible(
+                        child: Text('Pengeluaran > pemasukan',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style:
+                                TextStyle(fontSize: 11, color: Colors.white)),
+                      ),
+                    ]),
+                  ),
+                ),
+              ),
+            ],
+          ]),
           const SizedBox(height: 4),
           FittedBox(
             fit: BoxFit.scaleDown,

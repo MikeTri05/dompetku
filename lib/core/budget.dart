@@ -93,3 +93,28 @@ String? budgetCrossingMessage({
       return null;
   }
 }
+
+/// Kontribusi satu transaksi ke saldo bulan [month]: +pemasukan, −pengeluaran,
+/// 0 jika di luar bulan itu.
+int balanceContribution(
+    {required TxType type,
+    required int amount,
+    required DateTime date,
+    required DateTime month}) {
+  if (date.year != month.year || date.month != month.month) return 0;
+  return type == TxType.income ? amount : -amount;
+}
+
+/// Pesan bila saldo bulan berubah dari >= 0 menjadi minus. Null jika tidak.
+String? deficitCrossingMessage(
+    {required int balanceBefore, required int balanceAfter}) {
+  if (balanceBefore < 0 || balanceAfter >= 0) return null;
+  return 'Pengeluaran bulan ini melebihi pemasukan · saldo −${formatRupiah(-balanceAfter)}';
+}
+
+/// Selisih bila total anggaran melebihi pemasukan bulan ini; null jika tidak
+/// relevan (belum ada pemasukan tercatat, atau anggaran masih tertutup).
+int? budgetOverIncome({required int totalBudget, required int income}) {
+  if (income <= 0 || totalBudget <= income) return null;
+  return totalBudget - income;
+}

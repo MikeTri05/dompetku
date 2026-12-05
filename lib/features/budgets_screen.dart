@@ -17,6 +17,7 @@ class BudgetsScreen extends ConsumerWidget {
     final categories = ref.watch(categoriesProvider(TxType.expense));
     final statuses = ref.watch(budgetStatusProvider);
     final month = ref.watch(selectedMonthProvider);
+    final income = ref.watch(monthSummaryProvider).valueOrNull?.income ?? 0;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Anggaran bulanan')),
@@ -25,8 +26,8 @@ class BudgetsScreen extends ConsumerWidget {
           (AsyncValue(:final error?), _) ||
           (_, AsyncValue(:final error?)) =>
             EmptyState(message: 'Gagal memuat data: $error'),
-          (AsyncData(value: final cats), AsyncData(value: final list)) =>
-            _Body(categories: cats, statuses: list, month: month),
+          (AsyncData(value: final cats), AsyncData(value: final list)) => _Body(
+              categories: cats, statuses: list, month: month, income: income),
           _ => const Center(child: CircularProgressIndicator()),
         },
       ),
@@ -36,10 +37,14 @@ class BudgetsScreen extends ConsumerWidget {
 
 class _Body extends ConsumerWidget {
   const _Body(
-      {required this.categories, required this.statuses, required this.month});
+      {required this.categories,
+      required this.statuses,
+      required this.month,
+      required this.income});
   final List<CategoryEntry> categories;
   final List<BudgetStatus> statuses;
   final DateTime month;
+  final int income;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -56,6 +61,12 @@ class _Body extends ConsumerWidget {
         const SizedBox(height: 14),
         if (statuses.isNotEmpty) ...[
           _SummaryCard(limit: totalLimit, spent: totalSpent, month: month),
+          if (budgetOverIncome(totalBudget: totalLimit, income: income)
+              case final over?) ...[
+            const SizedBox(height: 10),
+            _OverIncomeNotice(
+                totalBudget: totalLimit, income: income, over: over),
+          ],
           const SizedBox(height: 16),
           const SectionLabel('Sudah diatur'),
           const SizedBox(height: 8),
@@ -293,6 +304,41 @@ class _BudgetEditorState extends ConsumerState<_BudgetEditor> {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// Peringatan: rencana anggaran lebih besar dari pemasukan bulan ini.
+class _OverIncomeNotice extends StatelessWidget {
+  const _OverIncomeNotice(
+      {required this.totalBudget, required this.income, required this.over});
+  final int totalBudget;
+  final int income;
+  final int over;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFBF1E3),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFEBD3A8)),
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Icon(Icons.warning_amber_rounded,
+            color: AppColors.warning, size: 20),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            'Total anggaran ${formatRupiah(totalBudget)} melebihi pemasukan '
+            '${formatRupiah(income)} (lebih ${formatRupiah(over)}). '
+            'Kurangi anggaran atau catat pemasukan lain.',
+            style: const TextStyle(
+                fontSize: 12.5, color: AppColors.text, height: 1.35),
+          ),
+        ),
+      ]),
     );
   }
 }
