@@ -23,7 +23,7 @@ class DashboardScreen extends ConsumerWidget {
 
     return SafeArea(
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, kTabListBottomPadding),
         children: [
           Row(
             children: [

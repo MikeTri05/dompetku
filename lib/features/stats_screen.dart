@@ -23,7 +23,7 @@ class StatsScreen extends ConsumerWidget {
 
     return SafeArea(
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, kTabListBottomPadding),
         children: [
           const Text('Statistik',
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),

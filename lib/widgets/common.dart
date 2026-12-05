@@ -7,6 +7,10 @@ import '../data/database.dart';
 import '../providers.dart';
 
 /// Kartu putih dengan garis tipis — dipakai di hampir semua layar.
+/// Jarak bawah daftar di layar tab agar item terakhir tidak tertutup
+/// tombol + (FAB centerDocked menjorok ±28 px di atas navigasi bawah).
+const double kTabListBottomPadding = 88;
+
 class AppCard extends StatelessWidget {
   const AppCard(
       {super.key,
