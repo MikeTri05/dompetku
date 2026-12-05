@@ -34,10 +34,13 @@ void main() {
 
   test('label hari', () {
     final now = DateTime(2026, 12, 1, 10);
-    expect(dayLabel(DateTime(2026, 12, 1, 8), now: now), startsWith('Hari ini'));
+    expect(
+        dayLabel(DateTime(2026, 12, 1, 8), now: now), startsWith('Hari ini'));
     expect(dayLabel(DateTime(2026, 11, 30), now: now), startsWith('Kemarin'));
     // Lintas tahun.
-    expect(dayLabel(DateTime(2025, 12, 31), now: DateTime(2026, 1, 1)), startsWith('Kemarin'));
-    expect(dayLabel(DateTime(2026, 11, 29), now: now), isNot(startsWith('Kemarin')));
+    expect(dayLabel(DateTime(2025, 12, 31), now: DateTime(2026, 1, 1)),
+        startsWith('Kemarin'));
+    expect(dayLabel(DateTime(2026, 11, 29), now: now),
+        isNot(startsWith('Kemarin')));
   });
 }

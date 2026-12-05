@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../core/budget.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 import '../data/database.dart';
@@ -124,8 +125,58 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       messenger.showSnackBar(SnackBar(content: Text('Gagal menyimpan: $e')));
       return;
     }
+    // Peringatan anggaran bersifat tambahan: kegagalannya tidak boleh
+    // membatalkan transaksi yang sudah tersimpan.
+    String? warning;
+    try {
+      warning = await _budgetWarning(db);
+    } catch (_) {}
     // _saving dibiarkan true agar tombol tetap nonaktif selama animasi keluar.
     if (mounted) Navigator.of(context).pop();
+    if (warning != null) {
+      messenger.showSnackBar(SnackBar(
+        content: Text(warning),
+        duration: const Duration(seconds: 5),
+      ));
+    }
+  }
+
+  /// Dipanggil SETELAH transaksi tersimpan. Mengembalikan pesan bila transaksi
+  /// ini membuat anggaran kategorinya naik level (>= 80% atau >= 100%).
+  Future<String?> _budgetWarning(AppDatabase db) async {
+    if (_type != TxType.expense) return null;
+    final categoryId = _categoryId!;
+    final budget = await db.getBudget(categoryId);
+    if (budget == null) return null;
+
+    final start = DateTime(_date.year, _date.month);
+    final end = DateTime(_date.year, _date.month + 1);
+    final after = await db.expenseTotal(categoryId, start, end);
+
+    // Total sebelum perubahan ini = sesudah − nominal baru + nominal lama
+    // (jika versi lama transaksi ini ikut terhitung di kategori & bulan yang sama).
+    var before = after - _amount;
+    final old = widget.existing?.tx;
+    if (old != null &&
+        old.type == TxType.expense &&
+        old.categoryId == categoryId &&
+        old.date.year == _date.year &&
+        old.date.month == _date.month) {
+      before += old.amount;
+    }
+
+    final categories = ref.read(categoriesProvider(TxType.expense)).valueOrNull;
+    final name = categories
+            ?.where((c) => c.id == categoryId)
+            .map((c) => c.name)
+            .firstOrNull ??
+        'kategori ini';
+    return budgetCrossingMessage(
+      categoryName: name,
+      limit: budget.amount,
+      spentBefore: before,
+      spentAfter: after,
+    );
   }
 
   @override

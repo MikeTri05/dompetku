@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/budget.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 import '../data/database.dart';
 import '../providers.dart';
 
-/// Kartu putih dengan garis tipis — dipakai di hampir semua layar.
 /// Jarak bawah daftar di layar tab agar item terakhir tidak tertutup
 /// tombol + (FAB centerDocked menjorok ±28 px di atas navigasi bawah).
 const double kTabListBottomPadding = 88;
 
+/// Kartu putih dengan garis tipis — dipakai di hampir semua layar.
 class AppCard extends StatelessWidget {
   const AppCard(
       {super.key,
@@ -251,4 +253,180 @@ class EmptyState extends StatelessWidget {
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 13, color: AppColors.textMuted)),
       );
+}
+
+Color budgetLevelColor(BudgetLevel level) => switch (level) {
+      BudgetLevel.safe => AppColors.primary,
+      BudgetLevel.warning => AppColors.warning,
+      BudgetLevel.over => AppColors.expense,
+    };
+
+/// Bar pemakaian anggaran; penuh (merah) bila terlampaui.
+class BudgetProgressBar extends StatelessWidget {
+  const BudgetProgressBar(
+      {super.key, required this.spent, required this.limit});
+  final int spent;
+  final int limit;
+
+  @override
+  Widget build(BuildContext context) {
+    final ratio = limit <= 0 ? 0.0 : spent / limit;
+    return Semantics(
+      label: 'Terpakai ${limit <= 0 ? 0 : spent * 100 ~/ limit} persen',
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(4),
+        child: LinearProgressIndicator(
+          value: ratio.clamp(0.0, 1.0),
+          minHeight: 8,
+          backgroundColor: AppColors.toggleTrack,
+          color: budgetLevelColor(budgetLevel(spent, limit)),
+        ),
+      ),
+    );
+  }
+}
+
+/// Satu baris anggaran: badge, nama, "Rp x dari Rp y", bar, dan sisa.
+class BudgetStatusTile extends StatelessWidget {
+  const BudgetStatusTile({super.key, required this.status, this.onTap});
+  final BudgetStatus status;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = status;
+    final remainingText = switch (s.level) {
+      BudgetLevel.over when s.remaining < 0 =>
+        'Lewat ${formatRupiah(-s.remaining)}',
+      BudgetLevel.over => 'Habis',
+      _ => 'Sisa ${formatRupiah(s.remaining)}',
+    };
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(children: [
+              CategoryBadge(
+                  name: s.category.name, color: s.category.color, size: 32),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(s.category.name,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 14, fontWeight: FontWeight.w600)),
+              ),
+              Text('${s.percent}%',
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: budgetLevelColor(s.level))),
+            ]),
+            const SizedBox(height: 8),
+            BudgetProgressBar(spent: s.spent, limit: s.limit),
+            const SizedBox(height: 6),
+            Row(children: [
+              Expanded(
+                child: Text(
+                    '${formatRupiah(s.spent)} dari ${formatRupiah(s.limit)}',
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 12, color: AppColors.textMuted)),
+              ),
+              Text(remainingText,
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: s.level == BudgetLevel.over
+                          ? AppColors.expense
+                          : AppColors.textMuted)),
+            ]),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Input nominal: hanya angka, tampil dengan pemisah ribuan ("1.500.000").
+/// Posisi kursor dipertahankan saat mengedit di tengah angka.
+class RupiahInputFormatter extends TextInputFormatter {
+  RupiahInputFormatter({this.maxDigits = 12});
+  final int maxDigits;
+
+  static final _nonDigit = RegExp(r'[^0-9]');
+
+  static String _group(String digits) {
+    final b = StringBuffer();
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) b.write('.');
+      b.write(digits[i]);
+    }
+    return b.toString();
+  }
+
+  /// Rupiah tanpa sen: buang bagian desimal ("1.500.000,00" -> "1.500.000").
+  static String _dropDecimals(String text) {
+    final comma = text.indexOf(',');
+    return comma < 0 ? text : text.substring(0, comma);
+  }
+
+  /// "1.500.000" -> 1500000; kosong/tidak valid -> 0.
+  static int parse(String text) =>
+      int.tryParse(_dropDecimals(text).replaceAll(_nonDigit, '')) ?? 0;
+
+  static String format(int value) => value <= 0 ? '' : _group('$value');
+
+  @override
+  TextEditingValue formatEditUpdate(
+      TextEditingValue oldValue, TextEditingValue newValue) {
+    var text = newValue.text;
+    var caret = newValue.selection.isValid
+        ? newValue.selection.extentOffset.clamp(0, text.length)
+        : text.length;
+
+    // Backspace tepat setelah titik: hapus angka sebelum titik itu,
+    // bukan hanya titiknya (yang akan muncul lagi saat dikelompokkan).
+    final old = oldValue.text;
+    if (old.length - text.length == 1 &&
+        newValue.selection.isCollapsed &&
+        caret < old.length &&
+        old[caret] == '.' &&
+        old.substring(0, caret) + old.substring(caret + 1) == text &&
+        caret > 0) {
+      text = text.substring(0, caret - 1) + text.substring(caret);
+      caret -= 1;
+    }
+
+    final comma = text.indexOf(',');
+    if (comma >= 0) {
+      text = text.substring(0, comma);
+      if (caret > comma) caret = comma;
+    }
+
+    var digitsBeforeCaret =
+        text.substring(0, caret).replaceAll(_nonDigit, '').length;
+    var digits = text.replaceAll(_nonDigit, '');
+    final leadingZeros =
+        digits.length - digits.replaceFirst(RegExp(r'^0+'), '').length;
+    digits = digits.substring(leadingZeros);
+    digitsBeforeCaret =
+        (digitsBeforeCaret - leadingZeros).clamp(0, digits.length);
+    if (digits.length > maxDigits) return oldValue;
+
+    final grouped = _group(digits);
+    var offset = 0;
+    for (var seen = 0;
+        offset < grouped.length && seen < digitsBeforeCaret;
+        offset++) {
+      if (grouped[offset] != '.') seen++;
+    }
+    return TextEditingValue(
+      text: grouped,
+      selection: TextSelection.collapsed(offset: offset),
+    );
+  }
 }

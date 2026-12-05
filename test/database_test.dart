@@ -1,0 +1,116 @@
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
+import 'package:dompetku/data/database.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  // Setiap tes membuka database baru di memori.
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+
+  late AppDatabase db;
+  late int makanId;
+
+  setUp(() async {
+    db = AppDatabase(NativeDatabase.memory());
+    final expense = await db.watchCategories(TxType.expense).first;
+    makanId = expense.firstWhere((c) => c.name == 'Makan').id;
+  });
+
+  tearDown(() => db.close());
+
+  group('anggaran', () {
+    test('setBudget membuat lalu mengganti (upsert), removeBudget menghapus',
+        () async {
+      await db.setBudget(makanId, 1000000);
+      expect((await db.getBudget(makanId))!.amount, 1000000);
+
+      await db.setBudget(makanId, 750000);
+      final all = await db.watchBudgets().first;
+      expect(all, hasLength(1));
+      expect(all.single.amount, 750000);
+
+      await db.removeBudget(makanId);
+      expect(await db.getBudget(makanId), isNull);
+    });
+
+    test('setBudget menolak nominal <= 0', () {
+      expect(() => db.setBudget(makanId, 0), throwsArgumentError);
+    });
+
+    test('anggaran ikut terhapus saat kategorinya dihapus (ON DELETE CASCADE)',
+        () async {
+      final id = await db.addCategory('Kopi', 0xFF000000, TxType.expense);
+      await db.setBudget(id, 200000);
+      await db.deleteCategory(id);
+      expect(await db.getBudget(id), isNull);
+    });
+
+    test(
+        'expenseTotal hanya menghitung pengeluaran kategori itu di rentang bulan',
+        () async {
+      final gaji = (await db.watchCategories(TxType.income).first).first.id;
+      Future<void> add(int amount, TxType type, int cat, DateTime d) => db
+          .addTransaction(amount: amount, type: type, categoryId: cat, date: d);
+
+      await add(
+          10000, TxType.expense, makanId, DateTime(2026, 12, 1)); // awal bulan
+      await add(20000, TxType.expense, makanId,
+          DateTime(2026, 12, 31, 23, 59)); // akhir bulan
+      await add(40000, TxType.expense, makanId,
+          DateTime(2027, 1, 1)); // bulan berikut
+      await add(80000, TxType.expense, makanId,
+          DateTime(2026, 11, 30, 23, 59)); // bulan lalu
+      await add(
+          160000, TxType.income, gaji, DateTime(2026, 12, 10)); // pemasukan
+
+      final total =
+          await db.expenseTotal(makanId, DateTime(2026, 12), DateTime(2027, 1));
+      expect(total, 30000);
+      expect(
+          await db.expenseTotal(makanId, DateTime(2025, 1), DateTime(2025, 2)),
+          0);
+    });
+  });
+
+  test('migrasi v1 -> v2: data lama tetap utuh dan tabel budgets tersedia',
+      () async {
+    // Skema v1 persis seperti yang dibuat Drift sebelum fitur anggaran.
+    final legacy = AppDatabase(NativeDatabase.memory(setup: (raw) {
+      raw.execute(
+          'CREATE TABLE "categories" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, '
+          '"name" TEXT NOT NULL, "color" INTEGER NOT NULL, "type" INTEGER NOT NULL)');
+      raw.execute(
+          'CREATE TABLE "transactions" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, '
+          '"amount" INTEGER NOT NULL, "type" INTEGER NOT NULL, '
+          '"category_id" INTEGER NOT NULL REFERENCES categories(id), '
+          '"date" INTEGER NOT NULL, "note" TEXT NULL)');
+      raw.execute(
+          "INSERT INTO categories (id, name, color, type) VALUES (1, 'Makan', 1, 1), (2, 'Gaji', 2, 0)");
+      raw.execute(
+          "INSERT INTO transactions (amount, type, category_id, date, note) "
+          "VALUES (50000, 1, 1, 1796000000, 'nasi'), (5000000, 0, 2, 1796000000, NULL)");
+      raw.execute('PRAGMA user_version = 1');
+    }));
+    addTearDown(legacy.close);
+
+    // Kategori tidak di-seed ulang (onCreate tidak boleh jalan).
+    final expense = await legacy.watchCategories(TxType.expense).first;
+    expect(expense.map((c) => c.name), ['Makan']);
+    final income = await legacy.watchCategories(TxType.income).first;
+    expect(income.map((c) => c.name), ['Gaji']);
+
+    final txs =
+        await legacy.watchTransactions(DateTime(2000), DateTime(2100)).first;
+    expect(txs, hasLength(2));
+    expect(txs.map((t) => t.tx.amount).toSet(), {50000, 5000000});
+    expect(txs.firstWhere((t) => t.tx.amount == 50000).tx.note, 'nasi');
+
+    // Tabel baru bisa dipakai.
+    await legacy.setBudget(1, 300000);
+    expect((await legacy.getBudget(1))!.amount, 300000);
+
+    final version =
+        await legacy.customSelect('PRAGMA user_version').getSingle();
+    expect(version.read<int>('user_version'), 2);
+  });
+}

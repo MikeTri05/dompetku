@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
 import '../widgets/common.dart';
+import 'budgets_screen.dart';
 import 'categories_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -67,9 +68,9 @@ class ProfileScreen extends StatelessWidget {
               const Divider(height: 1, color: AppColors.divider),
               _MenuTile(
                 icon: Icons.savings_outlined,
-                label: 'Budget per kategori',
-                badge: 'Segera',
-                onTap: () => _comingSoon(context, 'Budget'),
+                label: 'Anggaran per kategori',
+                onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const BudgetsScreen())),
               ),
               const Divider(height: 1, color: AppColors.divider),
               _MenuTile(

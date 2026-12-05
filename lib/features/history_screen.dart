@@ -99,7 +99,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       message: 'Tidak ada transaksi untuk filter ini.');
                 }
                 return ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, kTabListBottomPadding),
+                  padding: const EdgeInsets.fromLTRB(
+                      20, 8, 20, kTabListBottomPadding),
                   children: [
                     for (final entry in groups.entries) ...[
                       _DayHeader(day: entry.key, items: entry.value),

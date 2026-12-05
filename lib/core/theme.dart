@@ -14,6 +14,7 @@ class AppColors {
   static const textMuted = Color(0xFF5F6B68);
   static const income = Color(0xFF2E7D5B);
   static const expense = Color(0xFFB5523B);
+  static const warning = Color(0xFFC08A2E);
   static const incomeBar = Color(0xFFA9CFC6);
 
   /// Warna kategori untuk grafik (dipilih saat membuat kategori).

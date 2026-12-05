@@ -2,12 +2,14 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/budget.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 import '../data/database.dart';
 import '../providers.dart';
 import '../widgets/common.dart';
 import 'add_transaction_screen.dart';
+import 'budgets_screen.dart';
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
@@ -17,6 +19,7 @@ class DashboardScreen extends ConsumerWidget {
     final summary = ref.watch(monthSummaryProvider);
     final byCategory = ref.watch(expenseByCategoryProvider);
     final transactions = ref.watch(monthTransactionsProvider);
+    final budgets = ref.watch(budgetStatusProvider);
     final month = ref.watch(selectedMonthProvider);
     final periodLabel =
         isCurrentMonth(month) ? 'bulan ini' : formatMonth(month);
@@ -64,6 +67,10 @@ class DashboardScreen extends ConsumerWidget {
           const SizedBox(height: 16),
           _CategoryCard(totals: byCategory.valueOrNull ?? const []),
           const SizedBox(height: 16),
+          if (budgets.valueOrNull case final list?) ...[
+            _BudgetCard(statuses: list),
+            const SizedBox(height: 16),
+          ],
           Row(
             children: [
               const Expanded(
@@ -263,6 +270,68 @@ class _CategoryCard extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Ringkasan anggaran: maksimal 3 yang paling terpakai.
+class _BudgetCard extends StatelessWidget {
+  const _BudgetCard({required this.statuses});
+  final List<BudgetStatus> statuses;
+
+  static const _maxShown = 3;
+
+  void _open(BuildContext context) => Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => const BudgetsScreen()));
+
+  @override
+  Widget build(BuildContext context) {
+    if (statuses.isEmpty) {
+      return AppCard(
+        padding: const EdgeInsets.fromLTRB(18, 14, 8, 14),
+        child: Row(children: [
+          const Icon(Icons.savings_outlined, color: AppColors.primary),
+          const SizedBox(width: 12),
+          const Expanded(
+            child: Text('Batasi pengeluaran dengan anggaran bulanan',
+                style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
+          ),
+          TextButton(
+              onPressed: () => _open(context), child: const Text('Atur')),
+        ]),
+      );
+    }
+    final shown = statuses.take(_maxShown).toList();
+    final hidden = statuses.length - shown.length;
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(18, 10, 8, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            const Expanded(
+              child: Text('Anggaran',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+            ),
+            TextButton(
+                onPressed: () => _open(context), child: const Text('Kelola')),
+          ]),
+          Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: Column(children: [
+              for (final s in shown)
+                BudgetStatusTile(status: s, onTap: () => _open(context)),
+            ]),
+          ),
+          if (hidden > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 2, bottom: 4),
+              child: Text('+$hidden anggaran lainnya',
+                  style: const TextStyle(
+                      fontSize: 12, color: AppColors.textMuted)),
             ),
         ],
       ),

@@ -193,7 +193,7 @@ Future<int?> showCategoryEditor(
           if (sheetContext.mounted) Navigator.of(sheetContext).pop();
         }
 
-        return Padding(
+        return SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(
               20, 20, 20, 20 + MediaQuery.of(sheetContext).viewInsets.bottom),
           child: Column(

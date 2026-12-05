@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/budget.dart';
 import 'data/database.dart';
 
 final databaseProvider = Provider<AppDatabase>((ref) {
@@ -88,4 +89,28 @@ final lastSixMonthsProvider = StreamProvider<List<MonthTotals>>((ref) {
 final categoriesProvider =
     StreamProvider.family<List<CategoryEntry>, TxType>((ref, type) {
   return ref.watch(databaseProvider).watchCategories(type);
+});
+
+final budgetsProvider = StreamProvider<List<BudgetEntry>>((ref) {
+  return ref.watch(databaseProvider).watchBudgets();
+});
+
+/// Status anggaran untuk bulan yang dipilih, urut dari yang paling terpakai.
+final budgetStatusProvider = Provider<AsyncValue<List<BudgetStatus>>>((ref) {
+  final budgets = ref.watch(budgetsProvider);
+  final categories = ref.watch(categoriesProvider(TxType.expense));
+  final totals = ref.watch(expenseByCategoryProvider);
+  for (final v in [budgets, categories, totals]) {
+    if (v.hasError) return AsyncValue.error(v.error!, v.stackTrace!);
+  }
+  // isLoading juga true saat memuat ulang dengan nilai lama (mis. ganti bulan);
+  // jangan gabungkan total bulan lama dengan label bulan baru.
+  if ([budgets, categories, totals].any((v) => v.isLoading || !v.hasValue)) {
+    return const AsyncValue.loading();
+  }
+  return AsyncValue.data(buildBudgetStatuses(
+    budgets: budgets.value!,
+    expenseCategories: categories.value!,
+    totals: totals.value!,
+  ));
 });

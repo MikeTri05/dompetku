@@ -27,6 +27,20 @@ class Transactions extends Table {
   TextColumn get note => text().nullable()();
 }
 
+/// Anggaran (batas pengeluaran) bulanan per kategori pengeluaran.
+/// Satu baris per kategori; berlaku sama untuk setiap bulan.
+@DataClassName('BudgetEntry')
+class Budgets extends Table {
+  IntColumn get categoryId => integer().customConstraint(
+      'NOT NULL REFERENCES categories(id) ON DELETE CASCADE')();
+
+  /// Batas per bulan dalam rupiah, selalu > 0.
+  IntColumn get amount => integer()();
+
+  @override
+  Set<Column> get primaryKey => {categoryId};
+}
+
 class TxWithCategory {
   const TxWithCategory(this.tx, this.category);
   final TxEntry tx;
@@ -45,7 +59,7 @@ class CategoryTotal {
   final int total;
 }
 
-@DriftDatabase(tables: [Categories, Transactions])
+@DriftDatabase(tables: [Categories, Transactions, Budgets])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
       : super(executor ??
@@ -60,13 +74,23 @@ class AppDatabase extends _$AppDatabase {
             ));
 
   @override
-  int get schemaVersion => 1;
+
+  /// Riwayat skema:
+  /// 1 — categories, transactions
+  /// 2 — tambah tabel budgets
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) async {
           await m.createAll();
           await _seedCategories();
+        },
+        onUpgrade: (m, from, to) async {
+          // Hanya MENAMBAH; jangan pernah menghapus/membuat ulang tabel yang berisi data pengguna.
+          if (from < 2) {
+            await m.createTable(budgets);
+          }
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
@@ -127,6 +151,39 @@ class AppDatabase extends _$AppDatabase {
 
   Future<void> deleteCategory(int id) =>
       (delete(categories)..where((c) => c.id.equals(id))).go();
+
+  // ---------- Anggaran ----------
+
+  Stream<List<BudgetEntry>> watchBudgets() => select(budgets).watch();
+
+  Future<BudgetEntry?> getBudget(int categoryId) =>
+      (select(budgets)..where((b) => b.categoryId.equals(categoryId)))
+          .getSingleOrNull();
+
+  /// Membuat atau mengganti anggaran kategori. [amount] harus > 0.
+  Future<void> setBudget(int categoryId, int amount) {
+    if (amount <= 0) {
+      throw ArgumentError.value(amount, 'amount', 'harus lebih dari 0');
+    }
+    return into(budgets).insertOnConflictUpdate(
+        BudgetsCompanion.insert(categoryId: Value(categoryId), amount: amount));
+  }
+
+  Future<void> removeBudget(int categoryId) =>
+      (delete(budgets)..where((b) => b.categoryId.equals(categoryId))).go();
+
+  /// Total pengeluaran satu kategori dalam rentang [start, end).
+  Future<int> expenseTotal(int categoryId, DateTime start, DateTime end) async {
+    final total = transactions.amount.sum();
+    final row = await (selectOnly(transactions)
+          ..addColumns([total])
+          ..where(transactions.categoryId.equals(categoryId) &
+              transactions.type.equalsValue(TxType.expense) &
+              transactions.date.isBiggerOrEqualValue(start) &
+              transactions.date.isSmallerThanValue(end)))
+        .getSingle();
+    return row.read(total) ?? 0;
+  }
 
   // ---------- Transaksi ----------
 
