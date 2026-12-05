@@ -40,6 +40,13 @@ Future<AppDatabase> seeded() async {
       categoryId: makan,
       date: DateTime(2026, 12, 5, 12, 30));
   await db.setBudget(makan, 100000);
+  final rule = await db.addRecurring(
+      amount: 360000,
+      type: TxType.income,
+      categoryId: income.first.id,
+      firstDate: DateTime(2027, 1, 25),
+      note: 'Gaji');
+  await db.setRecurringActive(rule, false, now: DateTime(2026, 12, 5));
   return db;
 }
 
@@ -242,6 +249,31 @@ void main() {
           ];
         expect(() => BackupData.decode(json(v)),
             fails('bukan kategori pengeluaran'));
+      });
+      test('backup v1 (tanpa transaksi berulang) tetap diterima', () {
+        final d = BackupData.decode(json(valid()));
+        expect(d.recurring, isEmpty);
+      });
+      test('v2: aturan berulang dengan kategori beda jenis ditolak', () {
+        final v = valid()
+          ..['version'] = 2
+          ..['recurring'] = [
+            {
+              'id': 1,
+              'amount': 1,
+              'type': 'income',
+              'categoryId': 1, // Makan = pengeluaran
+              'firstDate': '2027-01-25T00:00:00.000',
+              'generatedCount': 0,
+              'active': true,
+              'note': null,
+            }
+          ];
+        expect(() => BackupData.decode(json(v)), fails('jenisnya berbeda'));
+      });
+      test('v2 tanpa bagian recurring ditolak', () {
+        expect(() => BackupData.decode(json(valid()..['version'] = 2)),
+            fails('recurring'));
       });
       test('file dengan BOM tetap terbaca', () {
         final bytes = [0xEF, 0xBB, 0xBF, ...json(valid())];

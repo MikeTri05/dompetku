@@ -6,6 +6,7 @@ import '../widgets/common.dart';
 import 'budgets_screen.dart';
 import 'categories_screen.dart';
 import 'data_actions.dart';
+import 'recurring_screen.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -78,8 +79,8 @@ class ProfileScreen extends ConsumerWidget {
               _MenuTile(
                 icon: Icons.repeat_rounded,
                 label: 'Transaksi berulang',
-                badge: 'Segera',
-                onTap: () => _comingSoon(context, 'Transaksi berulang'),
+                onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const RecurringScreen())),
               ),
             ]),
           ),
@@ -137,13 +138,9 @@ class ProfileScreen extends ConsumerWidget {
 
 class _MenuTile extends StatelessWidget {
   const _MenuTile(
-      {required this.icon,
-      required this.label,
-      required this.onTap,
-      this.badge});
+      {required this.icon, required this.label, required this.onTap});
   final IconData icon;
   final String label;
-  final String? badge;
   final VoidCallback onTap;
 
   @override
@@ -153,12 +150,7 @@ class _MenuTile extends StatelessWidget {
       leading: Icon(icon, color: AppColors.primary, size: 22),
       title: Text(label,
           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (badge != null)
-          Text(badge!,
-              style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
-        const Icon(Icons.chevron_right, color: AppColors.textMuted),
-      ]),
+      trailing: const Icon(Icons.chevron_right, color: AppColors.textMuted),
     );
   }
 }

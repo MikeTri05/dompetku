@@ -114,3 +114,7 @@ final budgetStatusProvider = Provider<AsyncValue<List<BudgetStatus>>>((ref) {
     totals: totals.value!,
   ));
 });
+
+final recurringProvider = StreamProvider<List<RecurringWithCategory>>((ref) {
+  return ref.watch(databaseProvider).watchRecurring();
+});

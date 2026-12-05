@@ -162,8 +162,18 @@ Future<void> restoreData(BuildContext context, WidgetRef ref) async {
   if (ok != true) return;
 
   try {
-    await ref.read(databaseProvider).restoreBackup(data);
-    _toast(messenger, 'Data berhasil dipulihkan');
+    final db = ref.read(databaseProvider);
+    await db.restoreBackup(data);
+    // Jadwal berulang dari backup yang sudah jatuh tempo langsung dicatat.
+    var generated = 0;
+    try {
+      generated = await db.generateDueRecurring(DateTime.now());
+    } catch (_) {}
+    _toast(
+        messenger,
+        generated > 0
+            ? 'Data berhasil dipulihkan · $generated transaksi berulang dicatat'
+            : 'Data berhasil dipulihkan');
   } catch (e) {
     // restoreBackup berjalan dalam satu transaksi: data lama tetap utuh.
     _toast(messenger, 'Gagal memulihkan, data lama tidak berubah: $e');

@@ -9,11 +9,62 @@ import 'history_screen.dart';
 import 'profile_screen.dart';
 import 'stats_screen.dart';
 
-class HomeShell extends ConsumerWidget {
+class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends ConsumerState<HomeShell>
+    with WidgetsBindingObserver {
+  bool _runningRecurring = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _runRecurring());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _runRecurring();
+  }
+
+  /// Catat transaksi berulang yang sudah jatuh tempo (saat dibuka / kembali
+  /// aktif). Kegagalan tidak mengganggu pemakaian aplikasi.
+  Future<void> _runRecurring() async {
+    if (_runningRecurring || !mounted) return;
+    _runningRecurring = true;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final n =
+          await ref.read(databaseProvider).generateDueRecurring(DateTime.now());
+      if (n > 0) {
+        messenger.showSnackBar(SnackBar(
+          content: Text('$n transaksi berulang dicatat otomatis'),
+          action: SnackBarAction(
+            label: 'Lihat',
+            onPressed: () => ref.read(navIndexProvider.notifier).state = 1,
+          ),
+        ));
+      }
+    } catch (_) {
+      // Dicoba lagi saat aplikasi aktif berikutnya.
+    } finally {
+      _runningRecurring = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final index = ref.watch(navIndexProvider);
 
     return Scaffold(

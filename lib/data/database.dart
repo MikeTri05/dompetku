@@ -1,6 +1,8 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
+import '../core/recurring.dart';
+
 part 'database.g.dart';
 
 enum TxType { income, expense }
@@ -41,6 +43,33 @@ class Budgets extends Table {
   Set<Column> get primaryKey => {categoryId};
 }
 
+/// Aturan transaksi berulang bulanan.
+@DataClassName('RecurringEntry')
+class RecurringRules extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get amount => integer()();
+  IntColumn get type => intEnum<TxType>()();
+  IntColumn get categoryId =>
+      integer().customConstraint('NOT NULL REFERENCES categories(id)')();
+  TextColumn get note => text().nullable()();
+
+  /// Kejadian pertama; harinya menentukan tanggal setiap bulan.
+  DateTimeColumn get firstDate => dateTime()();
+
+  /// Jumlah kejadian (sejak [firstDate]) yang sudah dicatat sebagai transaksi.
+  IntColumn get generatedCount => integer().withDefault(const Constant(0))();
+  BoolColumn get active => boolean().withDefault(const Constant(true))();
+}
+
+class RecurringWithCategory {
+  const RecurringWithCategory(this.rule, this.category);
+  final RecurringEntry rule;
+  final CategoryEntry category;
+
+  /// Tanggal kejadian berikutnya yang belum dicatat.
+  DateTime get nextDate => occurrenceDate(rule.firstDate, rule.generatedCount);
+}
+
 class TxWithCategory {
   const TxWithCategory(this.tx, this.category);
   final TxEntry tx;
@@ -59,7 +88,7 @@ class CategoryTotal {
   final int total;
 }
 
-@DriftDatabase(tables: [Categories, Transactions, Budgets])
+@DriftDatabase(tables: [Categories, Transactions, Budgets, RecurringRules])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
       : super(executor ??
@@ -78,7 +107,8 @@ class AppDatabase extends _$AppDatabase {
   /// Riwayat skema:
   /// 1 — categories, transactions
   /// 2 — tambah tabel budgets
-  int get schemaVersion => 2;
+  /// 3 — tambah tabel recurring_rules
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -90,6 +120,9 @@ class AppDatabase extends _$AppDatabase {
           // Hanya MENAMBAH; jangan pernah menghapus/membuat ulang tabel yang berisi data pengguna.
           if (from < 2) {
             await m.createTable(budgets);
+          }
+          if (from < 3) {
+            await m.createTable(recurringRules);
           }
         },
         beforeOpen: (details) async {
@@ -140,13 +173,20 @@ class AppDatabase extends _$AppDatabase {
       (update(categories)..where((c) => c.id.equals(id)))
           .write(CategoriesCompanion(name: Value(name), color: Value(color)));
 
+  /// True jika kategori dipakai transaksi atau aturan berulang.
   Future<bool> categoryInUse(int id) async {
-    final count = transactions.id.count();
-    final row = await (selectOnly(transactions)
-          ..addColumns([count])
+    final txCount = transactions.id.count();
+    final tx = await (selectOnly(transactions)
+          ..addColumns([txCount])
           ..where(transactions.categoryId.equals(id)))
         .getSingle();
-    return (row.read(count) ?? 0) > 0;
+    if ((tx.read(txCount) ?? 0) > 0) return true;
+    final ruleCount = recurringRules.id.count();
+    final rules = await (selectOnly(recurringRules)
+          ..addColumns([ruleCount])
+          ..where(recurringRules.categoryId.equals(id)))
+        .getSingle();
+    return (rules.read(ruleCount) ?? 0) > 0;
   }
 
   Future<void> deleteCategory(int id) =>
@@ -198,6 +238,114 @@ class AppDatabase extends _$AppDatabase {
       readsFrom: {transactions},
     ).getSingle();
     return row.read<int>('b');
+  }
+
+  // ---------- Transaksi berulang ----------
+
+  Stream<List<RecurringWithCategory>> watchRecurring() {
+    final query = select(recurringRules).join([
+      innerJoin(categories, categories.id.equalsExp(recurringRules.categoryId)),
+    ])
+      ..orderBy([OrderingTerm.asc(recurringRules.id)]);
+    return query.watch().map((rows) => rows
+        .map((r) => RecurringWithCategory(
+            r.readTable(recurringRules), r.readTable(categories)))
+        .toList());
+  }
+
+  Future<int> addRecurring({
+    required int amount,
+    required TxType type,
+    required int categoryId,
+    required DateTime firstDate,
+    String? note,
+  }) =>
+      into(recurringRules).insert(RecurringRulesCompanion.insert(
+        amount: amount,
+        type: type,
+        categoryId: categoryId,
+        firstDate: firstDate,
+        note: Value(note),
+      ));
+
+  /// Ubah aturan. Bila [nextDate] diisi, jadwal dimulai ulang dari tanggal itu
+  /// (kejadian yang sudah tercatat tidak diubah).
+  Future<void> updateRecurring(
+    int id, {
+    required int amount,
+    required TxType type,
+    required int categoryId,
+    String? note,
+    DateTime? nextDate,
+  }) =>
+      (update(recurringRules)..where((r) => r.id.equals(id))).write(
+        RecurringRulesCompanion(
+          amount: Value(amount),
+          type: Value(type),
+          categoryId: Value(categoryId),
+          note: Value(note),
+          firstDate: nextDate == null ? const Value.absent() : Value(nextDate),
+          generatedCount:
+              nextDate == null ? const Value.absent() : const Value(0),
+        ),
+      );
+
+  Future<void> deleteRecurring(int id) =>
+      (delete(recurringRules)..where((r) => r.id.equals(id))).go();
+
+  /// Jeda / lanjutkan. Saat dilanjutkan, bulan-bulan yang terlewat selama
+  /// dijeda dilewati (tidak dicatat).
+  Future<void> setRecurringActive(int id, bool active,
+      {required DateTime now}) {
+    return transaction(() async {
+      final rule = await (select(recurringRules)..where((r) => r.id.equals(id)))
+          .getSingleOrNull();
+      if (rule == null || rule.active == active) return;
+      await (update(recurringRules)..where((r) => r.id.equals(id))).write(
+        RecurringRulesCompanion(
+          active: Value(active),
+          generatedCount: active
+              ? Value(firstIndexFromToday(
+                  firstDate: rule.firstDate,
+                  generatedCount: rule.generatedCount,
+                  now: now))
+              : const Value.absent(),
+        ),
+      );
+    });
+  }
+
+  /// Catat semua kejadian aturan aktif yang sudah jatuh tempo. Atomik: setiap
+  /// transaksi yang dibuat dan penambahan generatedCount terjadi bersamaan,
+  /// sehingga tidak pernah tercatat dua kali. Mengembalikan jumlah transaksi.
+  Future<int> generateDueRecurring(DateTime now) {
+    return transaction(() async {
+      final rules = await (select(recurringRules)
+            ..where((r) => r.active.equals(true)))
+          .get();
+      var created = 0;
+      for (final rule in rules) {
+        final due = dueOccurrences(
+            firstDate: rule.firstDate,
+            generatedCount: rule.generatedCount,
+            now: now);
+        if (due.isEmpty) continue;
+        for (final date in due) {
+          await into(transactions).insert(TransactionsCompanion.insert(
+            amount: rule.amount,
+            type: rule.type,
+            categoryId: rule.categoryId,
+            date: date,
+            note: Value(rule.note),
+          ));
+        }
+        await (update(recurringRules)..where((r) => r.id.equals(rule.id)))
+            .write(RecurringRulesCompanion(
+                generatedCount: Value(rule.generatedCount + due.length)));
+        created += due.length;
+      }
+      return created;
+    });
   }
 
   // ---------- Transaksi ----------

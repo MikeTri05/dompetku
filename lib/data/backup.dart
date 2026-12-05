@@ -7,7 +7,9 @@ import 'database.dart';
 /// Penanda file backup Dompetku dan versi formatnya. Naikkan [kBackupVersion]
 /// hanya jika struktur JSON berubah, dan tetap dukung versi lama saat membaca.
 const kBackupFormat = 'dompetku-backup';
-const kBackupVersion = 1;
+
+/// Riwayat: 1 — kategori, transaksi, anggaran; 2 — + transaksi berulang.
+const kBackupVersion = 2;
 
 /// Isi satu file backup yang sudah divalidasi.
 class BackupData {
@@ -16,12 +18,14 @@ class BackupData {
     required this.categories,
     required this.transactions,
     required this.budgets,
+    this.recurring = const [],
   });
 
   final DateTime? exportedAt;
   final List<CategoryEntry> categories;
   final List<TxEntry> transactions;
   final List<BudgetEntry> budgets;
+  final List<RecurringEntry> recurring;
 
   Map<String, Object?> toJson() => {
         'format': kBackupFormat,
@@ -46,6 +50,19 @@ class BackupData {
         'budgets': [
           for (final b in budgets)
             {'categoryId': b.categoryId, 'amount': b.amount},
+        ],
+        'recurring': [
+          for (final r in recurring)
+            {
+              'id': r.id,
+              'amount': r.amount,
+              'type': r.type.name,
+              'categoryId': r.categoryId,
+              'note': r.note,
+              'firstDate': r.firstDate.toIso8601String(),
+              'generatedCount': r.generatedCount,
+              'active': r.active,
+            },
         ],
       };
 
@@ -160,12 +177,51 @@ class BackupData {
       budgets.add(BudgetEntry(categoryId: categoryId, amount: amount));
     }
 
+    // Versi 1 belum punya transaksi berulang.
+    final recurring = <RecurringEntry>[];
+    final ruleIds = <int>{};
+    for (final m
+        in version >= 2 ? list('recurring') : const <Map<String, Object?>>[]) {
+      final id = intField(m, 'id', 'transaksi berulang');
+      final ctx = 'transaksi berulang #$id';
+      if (!ruleIds.add(id)) bad('id $ctx ganda');
+      final amount = intField(m, 'amount', ctx);
+      if (amount <= 0) bad('$ctx bernominal $amount');
+      final type = typeField(m, ctx);
+      final categoryId = intField(m, 'categoryId', ctx);
+      if (catType[categoryId] != type) {
+        bad('$ctx memakai kategori #$categoryId yang tidak ada atau jenisnya berbeda');
+      }
+      final rawDate = m['firstDate'];
+      final firstDate = rawDate is String ? DateTime.tryParse(rawDate) : null;
+      if (firstDate == null) bad('$ctx punya tanggal tidak valid');
+      final count = intField(m, 'generatedCount', ctx);
+      if (count < 0) bad('$ctx punya generatedCount negatif');
+      final note = m['note'];
+      if (note != null && note is! String) {
+        bad('$ctx punya catatan tidak valid');
+      }
+      final active = m['active'];
+      if (active is! bool) bad('$ctx tidak punya status aktif yang valid');
+      recurring.add(RecurringEntry(
+        id: id,
+        amount: amount,
+        type: type,
+        categoryId: categoryId,
+        note: note as String?,
+        firstDate: firstDate.toLocal(),
+        generatedCount: count,
+        active: active,
+      ));
+    }
+
     final exportedAt = root['exportedAt'];
     return BackupData(
       exportedAt: exportedAt is String ? DateTime.tryParse(exportedAt) : null,
       categories: categories,
       transactions: transactions,
       budgets: budgets,
+      recurring: recurring,
     );
   }
 }
@@ -183,6 +239,9 @@ extension BackupDatabase on AppDatabase {
               ..orderBy([(t) => OrderingTerm.asc(t.id)]))
             .get(),
         budgets: await select(budgets).get(),
+        recurring: await (select(recurringRules)
+              ..orderBy([(r) => OrderingTerm.asc(r.id)]))
+            .get(),
       );
     });
   }
@@ -192,12 +251,14 @@ extension BackupDatabase on AppDatabase {
   Future<void> restoreBackup(BackupData data) {
     return transaction(() async {
       await delete(budgets).go();
+      await delete(recurringRules).go();
       await delete(transactions).go();
       await delete(categories).go();
       await batch((b) {
         b.insertAll(categories, data.categories);
         b.insertAll(transactions, data.transactions);
         b.insertAll(budgets, data.budgets);
+        b.insertAll(recurringRules, data.recurring);
       });
     });
   }

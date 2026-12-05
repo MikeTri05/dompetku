@@ -90,8 +90,7 @@ void main() {
     expect(await db.balance(dec, jan), -20000);
   });
 
-  test('migrasi v1 -> v2: data lama tetap utuh dan tabel budgets tersedia',
-      () async {
+  test('migrasi v1 -> v3: data lama tetap utuh, tabel baru tersedia', () async {
     // Skema v1 persis seperti yang dibuat Drift sebelum fitur anggaran.
     final legacy = AppDatabase(NativeDatabase.memory(setup: (raw) {
       raw.execute(
@@ -129,6 +128,130 @@ void main() {
 
     final version =
         await legacy.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 2);
+    expect(version.read<int>('user_version'), 3);
+    await legacy.addRecurring(
+        amount: 1,
+        type: TxType.expense,
+        categoryId: 1,
+        firstDate: DateTime(2027));
+    expect(await legacy.watchRecurring().first, hasLength(1));
+  });
+
+  test('migrasi v2 -> v3: anggaran & transaksi tetap, recurring_rules dibuat',
+      () async {
+    final legacy = AppDatabase(NativeDatabase.memory(setup: (raw) {
+      raw.execute(
+          'CREATE TABLE "categories" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, '
+          '"name" TEXT NOT NULL, "color" INTEGER NOT NULL, "type" INTEGER NOT NULL)');
+      raw.execute(
+          'CREATE TABLE "transactions" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, '
+          '"amount" INTEGER NOT NULL, "type" INTEGER NOT NULL, '
+          '"category_id" INTEGER NOT NULL REFERENCES categories(id), '
+          '"date" INTEGER NOT NULL, "note" TEXT NULL)');
+      raw.execute('CREATE TABLE "budgets" ("category_id" INTEGER NOT NULL '
+          'REFERENCES categories(id) ON DELETE CASCADE, "amount" INTEGER NOT NULL, '
+          'PRIMARY KEY ("category_id"))');
+      raw.execute(
+          "INSERT INTO categories (id, name, color, type) VALUES (1, 'Makan', 1, 1)");
+      raw.execute(
+          "INSERT INTO transactions (amount, type, category_id, date) VALUES (50000, 1, 1, 1796000000)");
+      raw.execute(
+          'INSERT INTO budgets (category_id, amount) VALUES (1, 300000)');
+      raw.execute('PRAGMA user_version = 2');
+    }));
+    addTearDown(legacy.close);
+    expect((await legacy.getBudget(1))!.amount, 300000);
+    expect(await legacy.watchTransactions(DateTime(2000), DateTime(2100)).first,
+        hasLength(1));
+    expect(await legacy.watchRecurring().first, isEmpty);
+    final v = await legacy.customSelect('PRAGMA user_version').getSingle();
+    expect(v.read<int>('user_version'), 3);
+  });
+
+  group('transaksi berulang', () {
+    late int gajiId;
+    setUp(() async {
+      gajiId = (await db.watchCategories(TxType.income).first).first.id;
+    });
+
+    Future<List<TxWithCategory>> allTx() =>
+        db.watchTransactions(DateTime(1900), DateTime(9999)).first;
+
+    test('mencatat yang jatuh tempo, idempoten bila dijalankan ulang',
+        () async {
+      await db.addRecurring(
+          amount: 360000,
+          type: TxType.income,
+          categoryId: gajiId,
+          firstDate: DateTime(2026, 10, 25),
+          note: 'Gaji');
+      expect(
+          await db.generateDueRecurring(DateTime(2026, 12, 5)), 2); // Okt, Nov
+      expect(await db.generateDueRecurring(DateTime(2026, 12, 5)), 0);
+      final txs = await allTx();
+      expect(txs.map((t) => t.tx.date),
+          [DateTime(2026, 11, 25, 7), DateTime(2026, 10, 25, 7)]);
+      expect(txs.first.tx.note, 'Gaji');
+      expect(await db.generateDueRecurring(DateTime(2026, 12, 25)), 1);
+      final rule = (await db.watchRecurring().first).single;
+      expect(rule.rule.generatedCount, 3);
+      expect(rule.nextDate, DateTime(2027, 1, 25, 7));
+    });
+
+    test('transaksi hasil otomatis yang dihapus tidak dibuat ulang', () async {
+      await db.addRecurring(
+          amount: 100,
+          type: TxType.expense,
+          categoryId: makanId,
+          firstDate: DateTime(2026, 12, 1));
+      await db.generateDueRecurring(DateTime(2026, 12, 5));
+      await db.deleteTransaction((await allTx()).single.tx.id);
+      expect(await db.generateDueRecurring(DateTime(2026, 12, 6)), 0);
+      expect(await allTx(), isEmpty);
+    });
+
+    test('dijeda tidak dicatat; dilanjutkan tidak menagih bulan terlewat',
+        () async {
+      final id = await db.addRecurring(
+          amount: 100,
+          type: TxType.expense,
+          categoryId: makanId,
+          firstDate: DateTime(2026, 6, 10));
+      await db.setRecurringActive(id, false, now: DateTime(2026, 6, 1));
+      expect(await db.generateDueRecurring(DateTime(2026, 12, 5)), 0);
+      await db.setRecurringActive(id, true, now: DateTime(2026, 12, 5));
+      expect(await db.generateDueRecurring(DateTime(2026, 12, 5)), 0);
+      expect(await db.generateDueRecurring(DateTime(2026, 12, 10)), 1);
+      expect((await allTx()).single.tx.date, DateTime(2026, 12, 10, 7));
+    });
+
+    test('ubah tanggal berikutnya: jadwal mulai ulang dari tanggal itu',
+        () async {
+      final id = await db.addRecurring(
+          amount: 100,
+          type: TxType.expense,
+          categoryId: makanId,
+          firstDate: DateTime(2026, 11, 1));
+      await db.generateDueRecurring(DateTime(2026, 11, 2));
+      await db.updateRecurring(id,
+          amount: 200,
+          type: TxType.expense,
+          categoryId: makanId,
+          nextDate: DateTime(2026, 12, 28));
+      expect(await db.generateDueRecurring(DateTime(2026, 12, 27)), 0);
+      expect(await db.generateDueRecurring(DateTime(2026, 12, 28)), 1);
+      final amounts = (await allTx()).map((t) => t.tx.amount);
+      expect(amounts, [200, 100]);
+    });
+
+    test('kategori yang dipakai aturan berulang tidak bisa dihapus', () async {
+      final kopi = await db.addCategory('Kopi', 0xFF000000, TxType.expense);
+      await db.addRecurring(
+          amount: 1,
+          type: TxType.expense,
+          categoryId: kopi,
+          firstDate: DateTime(2027));
+      expect(await db.categoryInUse(kopi), isTrue);
+    });
   });
 }

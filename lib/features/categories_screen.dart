@@ -182,7 +182,8 @@ Future<int?> showCategoryEditor(
           });
           try {
             if (await db.categoryInUse(existing!.id)) {
-              fail('Kategori masih dipakai transaksi, jadi tidak bisa dihapus');
+              fail(
+                  'Kategori masih dipakai transaksi atau transaksi berulang, jadi tidak bisa dihapus');
               return;
             }
             await db.deleteCategory(existing.id);
