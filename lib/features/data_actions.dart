@@ -34,48 +34,119 @@ Future<bool> _save(String fileName, Uint8List bytes, String mimeType) async {
   return uri != null;
 }
 
-/// Ekspor CSV: pilih bulan yang sedang dilihat atau semua transaksi.
-Future<void> exportCsv(BuildContext context, WidgetRef ref) async {
+/// Hasil pemilihan periode: [month] null berarti "semua transaksi".
+typedef _PeriodChoice = ({DateTime? month});
+
+/// Lembar pemilih bulan: hanya bulan yang punya transaksi, terbaru dulu, bulan
+/// yang sedang dilihat ditandai. Mengembalikan null bila dibatalkan / kosong.
+Future<_PeriodChoice?> _pickPeriod(
+  BuildContext context,
+  WidgetRef ref, {
+  required String title,
+  required String subtitle,
+  required IconData trailingIcon,
+  bool includeAll = false,
+}) async {
   final messenger = ScaffoldMessenger.of(context);
-  final month = ref.read(selectedMonthProvider);
-  final allTime = await showModalBottomSheet<bool>(
+  final List<MonthCount> months;
+  try {
+    months = countByMonth(await ref.read(databaseProvider).transactionDates());
+  } catch (e) {
+    _toast(messenger, 'Gagal memuat daftar bulan: $e');
+    return null;
+  }
+  if (months.isEmpty) {
+    _toast(messenger, 'Belum ada transaksi');
+    return null;
+  }
+  if (!context.mounted) return null;
+  final selected = ref.read(selectedMonthProvider);
+  final total = months.fold<int>(0, (a, m) => a + m.count);
+
+  return showModalBottomSheet<_PeriodChoice>(
     context: context,
+    isScrollControlled: true,
     backgroundColor: AppColors.surface,
     shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-    builder: (sheet) => SafeArea(
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Padding(
-          padding: EdgeInsets.fromLTRB(20, 20, 20, 8),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Text('Ekspor CSV',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+    builder: (sheet) => ConstrainedBox(
+      constraints:
+          BoxConstraints(maxHeight: MediaQuery.of(sheet).size.height * 0.7),
+      child: SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(title,
+                  style: const TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.w700)),
+            ),
           ),
-        ),
-        ListTile(
-          leading: const Icon(Icons.calendar_month_outlined,
-              color: AppColors.primary),
-          title: Text(formatMonth(month)),
-          subtitle: const Text('Transaksi bulan yang sedang dilihat'),
-          onTap: () => Navigator.of(sheet).pop(false),
-        ),
-        ListTile(
-          leading:
-              const Icon(Icons.all_inclusive_rounded, color: AppColors.primary),
-          title: const Text('Semua transaksi'),
-          subtitle: const Text('Seluruh riwayat sejak awal'),
-          onTap: () => Navigator.of(sheet).pop(true),
-        ),
-        const SizedBox(height: 8),
-      ]),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(subtitle,
+                  style: const TextStyle(
+                      fontSize: 13, color: AppColors.textMuted)),
+            ),
+          ),
+          Flexible(
+            child: ListView(shrinkWrap: true, children: [
+              if (includeAll) ...[
+                ListTile(
+                  leading: const Icon(Icons.all_inclusive_rounded,
+                      color: AppColors.primary),
+                  title: const Text('Semua transaksi',
+                      style: TextStyle(fontWeight: FontWeight.w500)),
+                  subtitle: Text('$total transaksi · ${months.length} bulan'),
+                  trailing: Icon(trailingIcon, color: AppColors.textMuted),
+                  onTap: () => Navigator.of(sheet).pop((month: null)),
+                ),
+                const Divider(height: 1, color: AppColors.divider),
+              ],
+              for (final m in months)
+                ListTile(
+                  leading: Icon(
+                    m.month == selected
+                        ? Icons.radio_button_checked
+                        : Icons.calendar_month_outlined,
+                    color: AppColors.primary,
+                  ),
+                  title: Text(formatMonth(m.month),
+                      style: TextStyle(
+                          fontWeight: m.month == selected
+                              ? FontWeight.w700
+                              : FontWeight.w500)),
+                  subtitle: Text('${m.count} transaksi'
+                      '${m.month == selected ? ' · sedang dilihat' : ''}'),
+                  trailing: Icon(trailingIcon, color: AppColors.textMuted),
+                  onTap: () => Navigator.of(sheet).pop((month: m.month)),
+                ),
+            ]),
+          ),
+          const SizedBox(height: 8),
+        ]),
+      ),
     ),
   );
-  if (allTime == null) return;
+}
+
+/// Ekspor CSV: pilih satu bulan atau semua transaksi.
+Future<void> exportCsv(BuildContext context, WidgetRef ref) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final choice = await _pickPeriod(context, ref,
+      title: 'Ekspor CSV',
+      subtitle: 'Pilih bulan, atau ekspor semua transaksi',
+      trailingIcon: Icons.table_chart_outlined,
+      includeAll: true);
+  if (choice == null) return;
+  final month = choice.month;
 
   try {
     final db = ref.read(databaseProvider);
-    final items = allTime
+    final items = month == null
         ? await db.watchTransactions(_allStart, _allEnd).first
         : await db
             .watchTransactions(month, DateTime(month.year, month.month + 1))
@@ -85,11 +156,16 @@ Future<void> exportCsv(BuildContext context, WidgetRef ref) async {
       return;
     }
     final saved = await _save(
-      csvFileName(month: allTime ? null : month, now: DateTime.now()),
+      csvFileName(month: month, now: DateTime.now()),
       utf8WithBom(buildTransactionsCsv(items)),
       'text/csv',
     );
-    if (saved) _toast(messenger, '${items.length} transaksi diekspor ke CSV');
+    if (saved) {
+      _toast(
+          messenger,
+          '${items.length} transaksi '
+          '${month == null ? '' : 'di ${formatMonth(month)} '}diekspor ke CSV');
+    }
   } catch (e) {
     _toast(messenger, 'Gagal mengekspor: $e');
   }
@@ -191,74 +267,11 @@ Future<pw.Font> _font(String weight) async => pw.Font.ttf(
 /// Pilih bulan (hanya bulan yang punya transaksi), lalu buat laporan PDF-nya.
 Future<void> exportMonthlyPdf(BuildContext context, WidgetRef ref) async {
   final messenger = ScaffoldMessenger.of(context);
-  final List<MonthCount> months;
-  try {
-    months = countByMonth(await ref.read(databaseProvider).transactionDates());
-  } catch (e) {
-    _toast(messenger, 'Gagal memuat daftar bulan: $e');
-    return;
-  }
-  if (months.isEmpty) {
-    _toast(messenger, 'Belum ada transaksi untuk dilaporkan');
-    return;
-  }
-  if (!context.mounted) return;
-  final selected = ref.read(selectedMonthProvider);
-  final month = await showModalBottomSheet<DateTime>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: AppColors.surface,
-    shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-    builder: (sheet) => ConstrainedBox(
-      constraints:
-          BoxConstraints(maxHeight: MediaQuery.of(sheet).size.height * 0.7),
-      child: SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(20, 20, 20, 4),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text('Laporan PDF',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-            ),
-          ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text('Pilih bulan yang ingin dilaporkan',
-                  style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
-            ),
-          ),
-          Flexible(
-            child: ListView(shrinkWrap: true, children: [
-              for (final m in months)
-                ListTile(
-                  leading: Icon(
-                    m.month == selected
-                        ? Icons.radio_button_checked
-                        : Icons.calendar_month_outlined,
-                    color: AppColors.primary,
-                  ),
-                  title: Text(formatMonth(m.month),
-                      style: TextStyle(
-                          fontWeight: m.month == selected
-                              ? FontWeight.w700
-                              : FontWeight.w500)),
-                  subtitle: Text('${m.count} transaksi'
-                      '${m.month == selected ? ' · sedang dilihat' : ''}'),
-                  trailing: const Icon(Icons.picture_as_pdf_outlined,
-                      color: AppColors.textMuted),
-                  onTap: () => Navigator.of(sheet).pop(m.month),
-                ),
-            ]),
-          ),
-          const SizedBox(height: 8),
-        ]),
-      ),
-    ),
-  );
+  final choice = await _pickPeriod(context, ref,
+      title: 'Laporan PDF',
+      subtitle: 'Pilih bulan yang ingin dilaporkan',
+      trailingIcon: Icons.picture_as_pdf_outlined);
+  final month = choice?.month;
   if (month == null) return;
   await _exportPdfFor(month, ref, messenger);
 }

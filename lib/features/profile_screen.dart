@@ -85,7 +85,7 @@ class ProfileScreen extends ConsumerWidget {
             Expanded(
                 child: _ExportButton(
                     title: 'Ekspor CSV',
-                    subtitle: 'Untuk Excel/Sheets',
+                    subtitle: 'Pilih bulan · Excel/Sheets',
                     onTap: () => exportCsv(context, ref))),
             const SizedBox(width: 10),
             Expanded(
