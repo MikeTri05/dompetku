@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/theme.dart';
+import '../data/sync_controller.dart';
 import '../providers.dart';
+import 'account.dart';
 import 'add_transaction_screen.dart';
 import 'dashboard_screen.dart';
 import 'history_screen.dart';
@@ -35,7 +37,18 @@ class _HomeShellState extends ConsumerState<HomeShell>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _runRecurring();
+    if (state == AppLifecycleState.resumed) _onResume();
+  }
+
+  /// Ambil perubahan dari perangkat lain dulu, baru catat transaksi berulang.
+  Future<void> _onResume() async {
+    try {
+      await ref
+          .read(syncControllerProvider)
+          ?.sync()
+          .timeout(const Duration(seconds: 10));
+    } catch (_) {}
+    _runRecurring();
   }
 
   /// Catat transaksi berulang yang sudah jatuh tempo (saat dibuka / kembali
@@ -45,6 +58,13 @@ class _HomeShellState extends ConsumerState<HomeShell>
     _runningRecurring = true;
     final messenger = ScaffoldMessenger.of(context);
     try {
+      // Tunggu sinkron pertama agar transaksi berulang yang sudah dicatat
+      // perangkat lain tidak dicatat dua kali.
+      final sync = ref.read(syncControllerProvider);
+      if (sync != null) {
+        await sync.firstSync
+            .timeout(const Duration(seconds: 10), onTimeout: () {});
+      }
       final n =
           await ref.read(databaseProvider).generateDueRecurring(DateTime.now());
       if (n > 0) {
@@ -66,6 +86,16 @@ class _HomeShellState extends ConsumerState<HomeShell>
   @override
   Widget build(BuildContext context) {
     final index = ref.watch(navIndexProvider);
+    // Menjaga pengendali sinkron tetap hidup selama aplikasi terbuka.
+    ref.watch(syncControllerProvider);
+    ref.listen(syncStatusProvider, (prev, next) {
+      final controller = ref.read(syncControllerProvider);
+      if (controller != null &&
+          next.valueOrNull?.phase == SyncPhase.conflict &&
+          prev?.valueOrNull?.phase != SyncPhase.conflict) {
+        showSyncConflictDialog(context, controller);
+      }
+    });
 
     return Scaffold(
       body: IndexedStack(

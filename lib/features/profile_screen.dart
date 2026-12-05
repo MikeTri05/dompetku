@@ -5,7 +5,10 @@ import '../core/format.dart';
 import '../core/reminder.dart';
 import '../core/theme.dart';
 import '../providers.dart';
+import '../data/sync_controller.dart';
 import '../widgets/common.dart';
+import 'account.dart';
+import 'auth_screen.dart';
 import 'budgets_screen.dart';
 import 'categories_screen.dart';
 import 'data_actions.dart';
@@ -88,8 +91,15 @@ class ProfileScreen extends ConsumerWidget {
           const SectionLabel('Preferensi'),
           const SizedBox(height: 8),
           const _PreferencesCard(),
+          if (ref.watch(firebaseReadyProvider)) ...[
+            const SizedBox(height: 20),
+            const SectionLabel('Akun'),
+            const SizedBox(height: 8),
+            const _AccountCard(),
+          ],
           const SizedBox(height: 24),
-          Text('Data tersimpan di perangkat ini · v$kAppVersion',
+          Text(
+              '${ref.watch(authUidProvider) == null ? 'Data tersimpan di perangkat ini' : 'Tersinkron dengan akunmu'} · v$kAppVersion',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
         ],
@@ -234,6 +244,71 @@ class _PreferencesCard extends ConsumerWidget {
   }
 }
 
+class _AccountCard extends ConsumerWidget {
+  const _AccountCard();
+
+  String _time(DateTime t) =>
+      '${t.hour.toString().padLeft(2, '0')}.${t.minute.toString().padLeft(2, '0')}';
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(authUserProvider).valueOrNull;
+    if (user == null) {
+      return _MenuCard(children: [
+        _MenuTile(
+          icon: Icons.login_rounded,
+          label: 'Masuk / Daftar',
+          subtitle: 'Simpan data di cloud & buka di perangkat lain',
+          onTap: () => Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => const AuthScreen())),
+        ),
+      ]);
+    }
+
+    final status = ref.watch(syncStatusProvider).valueOrNull;
+    final (IconData icon, String text) = switch (status?.phase) {
+      SyncPhase.syncing => (Icons.sync_rounded, 'Menyinkronkan…'),
+      SyncPhase.offline => (
+          Icons.cloud_off_outlined,
+          'Belum tersinkron · ketuk untuk coba lagi'
+        ),
+      SyncPhase.conflict => (
+          Icons.error_outline_rounded,
+          'Data berbeda · ketuk untuk memilih'
+        ),
+      _ => (
+          Icons.cloud_done_outlined,
+          status?.lastSyncedAt == null
+              ? 'Tersinkron'
+              : 'Tersinkron · ${_time(status!.lastSyncedAt!)}'
+        ),
+    };
+
+    return _MenuCard(children: [
+      _MenuTile(
+        icon: icon,
+        label: 'Sinkronisasi cloud',
+        subtitle: '${user.email ?? ''}\n$text',
+        onTap: () {
+          final c = ref.read(syncControllerProvider);
+          if (c == null) return;
+          if (c.status.phase == SyncPhase.conflict) {
+            showSyncConflictDialog(context, c);
+          } else {
+            c.sync();
+          }
+        },
+      ),
+      _MenuTile(
+        icon: Icons.logout_rounded,
+        label: 'Keluar',
+        danger: true,
+        onTap: () => signOut(context, ref),
+      ),
+    ]);
+  }
+}
+
 Future<void> _pickStartDay(BuildContext context, WidgetRef ref) async {
   final current = ref.read(monthStartDayProvider);
   final day = await showModalBottomSheet<int>(
@@ -322,28 +397,44 @@ class _MenuTile extends StatelessWidget {
       {required this.icon,
       required this.label,
       required this.onTap,
-      this.value});
+      this.value,
+      this.subtitle,
+      this.danger = false});
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  final String? subtitle;
+
+  /// Aksi berbahaya (mis. Keluar): ikon & teks merah, tanpa "›".
+  final bool danger;
 
   /// Nilai kecil di kanan sebelum "›" (mis. jumlah kategori).
   final String? value;
 
   @override
   Widget build(BuildContext context) {
+    final color = danger ? AppColors.expense : AppColors.primary;
     return ListTile(
       onTap: onTap,
-      leading: Icon(icon, color: AppColors.primary, size: 22),
+      leading: Icon(icon, color: color, size: 22),
       title: Text(label,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (value != null)
-          Text(value!,
-              style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
-        const SizedBox(width: 4),
-        Icon(Icons.chevron_right, color: AppColors.textMuted),
-      ]),
+          style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              color: danger ? AppColors.expense : null)),
+      subtitle: subtitle == null
+          ? null
+          : Text(subtitle!,
+              style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+      trailing: danger
+          ? null
+          : Row(mainAxisSize: MainAxisSize.min, children: [
+              if (value != null)
+                Text(value!,
+                    style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
+              const SizedBox(width: 4),
+              Icon(Icons.chevron_right, color: AppColors.textMuted),
+            ]),
     );
   }
 }

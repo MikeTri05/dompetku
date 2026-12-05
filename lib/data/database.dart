@@ -130,6 +130,29 @@ class AppDatabase extends _$AppDatabase {
         },
       );
 
+  /// Hapus SEMUA data lalu kembalikan kategori bawaan (mis. saat keluar akun).
+  Future<void> resetAllData() => transaction(() async {
+        await delete(budgets).go();
+        await delete(recurringRules).go();
+        await delete(transactions).go();
+        await delete(categories).go();
+        await _seedCategories();
+      });
+
+  /// True bila pengguna sudah mencatat sesuatu (transaksi, anggaran, atau
+  /// transaksi berulang). Kategori bawaan saja tidak dihitung.
+  Future<bool> hasUserData() async {
+    Future<int> count(TableInfo t) async {
+      final c = countAll();
+      final row = await (selectOnly(t)..addColumns([c])).getSingle();
+      return row.read(c) ?? 0;
+    }
+
+    return await count(transactions) > 0 ||
+        await count(budgets) > 0 ||
+        await count(recurringRules) > 0;
+  }
+
   Future<void> _seedCategories() async {
     const expense = [
       ('Makan', 0xFF5E9C93),

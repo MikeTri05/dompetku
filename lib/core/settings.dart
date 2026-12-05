@@ -11,6 +11,7 @@ class AppSettings {
     this.reminderOn = false,
     this.reminderMinutes = kDefaultReminderMinutes,
     this.introSeen = false,
+    this.guest = false,
     this.firstUse,
   });
 
@@ -26,6 +27,9 @@ class AppSettings {
 
   final bool introSeen;
 
+  /// Memilih "Lanjut tanpa akun" (data hanya di perangkat).
+  final bool guest;
+
   /// Pertama kali aplikasi dibuka di perangkat ini.
   final DateTime? firstUse;
 
@@ -35,6 +39,7 @@ class AppSettings {
     bool? reminderOn,
     int? reminderMinutes,
     bool? introSeen,
+    bool? guest,
   }) =>
       AppSettings(
         darkMode: darkMode ?? this.darkMode,
@@ -42,6 +47,7 @@ class AppSettings {
         reminderOn: reminderOn ?? this.reminderOn,
         reminderMinutes: reminderMinutes ?? this.reminderMinutes,
         introSeen: introSeen ?? this.introSeen,
+        guest: guest ?? this.guest,
         firstUse: firstUse,
       );
 }
@@ -55,6 +61,7 @@ const _kReminderOn = 'reminderOn';
 const _kReminderMinutes = 'reminderMinutes';
 const _kIntroSeen = 'introSeen';
 const _kFirstUse = 'firstUse';
+const _kGuest = 'guest';
 
 /// Diisi di main() lewat override, setelah SharedPreferences dimuat.
 final sharedPrefsProvider = Provider<SharedPreferences>(
@@ -80,6 +87,7 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
       reminderMinutes:
           minutes >= 0 && minutes < 24 * 60 ? minutes : kDefaultReminderMinutes,
       introSeen: p.getBool(_kIntroSeen) ?? false,
+      guest: p.getBool(_kGuest) ?? false,
       firstUse: firstUse,
     );
   }
@@ -98,6 +106,11 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
     state = state.copyWith(reminderOn: on, reminderMinutes: minutes);
     await _prefs.setBool(_kReminderOn, on);
     await _prefs.setInt(_kReminderMinutes, state.reminderMinutes);
+  }
+
+  Future<void> setGuest(bool v) async {
+    state = state.copyWith(guest: v);
+    await _prefs.setBool(_kGuest, v);
   }
 
   Future<void> markIntroSeen() async {

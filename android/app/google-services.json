@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "760754265535",
+    "project_id": "dompetku-app-id",
+    "storage_bucket": "dompetku-app-id.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:760754265535:android:5aef27da8033d1631a550a",
+        "android_client_info": {
+          "package_name": "com.dompetku.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAEeTwDOnGRlCa1tpLjeswkXBJJmnXstAk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

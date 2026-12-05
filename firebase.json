@@ -1,0 +1,27 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "dompetku-app-id",
+          "appId": "1:760754265535:android:5aef27da8033d1631a550a",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "dompetku-app-id",
+          "configurations": {
+            "android": "1:760754265535:android:5aef27da8033d1631a550a",
+            "web": "1:760754265535:web:fb95e2f9dc8f46c21a550a"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules",
+    "database": "(default)",
+    "location": "asia-southeast2"
+  }
+}

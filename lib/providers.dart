@@ -144,7 +144,3 @@ final recordingSinceProvider = StreamProvider<DateTime>((ref) {
   return ref.watch(databaseProvider).watchFirstTransactionDate().map(
       (first) => first != null && first.isBefore(firstUse) ? first : firstUse);
 });
-
-/// Nama pengguna yang sedang masuk; null bila belum ada akun.
-/// (Diisi oleh lapisan akun.)
-final accountNameProvider = Provider<String?>((ref) => null);
