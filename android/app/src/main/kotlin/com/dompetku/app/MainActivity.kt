@@ -1,4 +1,4 @@
-package com.example.dompetku
+package com.dompetku.app
 
 import io.flutter.embedding.android.FlutterActivity
 
