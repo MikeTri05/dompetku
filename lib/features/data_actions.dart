@@ -188,10 +188,83 @@ Future<void> restoreData(BuildContext context, WidgetRef ref) async {
 Future<pw.Font> _font(String weight) async => pw.Font.ttf(
     await rootBundle.load('assets/google_fonts/PlusJakartaSans-$weight.ttf'));
 
-/// Laporan PDF untuk bulan yang sedang dilihat.
+/// Pilih bulan (hanya bulan yang punya transaksi), lalu buat laporan PDF-nya.
 Future<void> exportMonthlyPdf(BuildContext context, WidgetRef ref) async {
   final messenger = ScaffoldMessenger.of(context);
-  final month = ref.read(selectedMonthProvider);
+  final List<MonthCount> months;
+  try {
+    months = countByMonth(await ref.read(databaseProvider).transactionDates());
+  } catch (e) {
+    _toast(messenger, 'Gagal memuat daftar bulan: $e');
+    return;
+  }
+  if (months.isEmpty) {
+    _toast(messenger, 'Belum ada transaksi untuk dilaporkan');
+    return;
+  }
+  if (!context.mounted) return;
+  final selected = ref.read(selectedMonthProvider);
+  final month = await showModalBottomSheet<DateTime>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: AppColors.surface,
+    shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    builder: (sheet) => ConstrainedBox(
+      constraints:
+          BoxConstraints(maxHeight: MediaQuery.of(sheet).size.height * 0.7),
+      child: SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 20, 20, 4),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text('Laporan PDF',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text('Pilih bulan yang ingin dilaporkan',
+                  style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
+            ),
+          ),
+          Flexible(
+            child: ListView(shrinkWrap: true, children: [
+              for (final m in months)
+                ListTile(
+                  leading: Icon(
+                    m.month == selected
+                        ? Icons.radio_button_checked
+                        : Icons.calendar_month_outlined,
+                    color: AppColors.primary,
+                  ),
+                  title: Text(formatMonth(m.month),
+                      style: TextStyle(
+                          fontWeight: m.month == selected
+                              ? FontWeight.w700
+                              : FontWeight.w500)),
+                  subtitle: Text('${m.count} transaksi'
+                      '${m.month == selected ? ' · sedang dilihat' : ''}'),
+                  trailing: const Icon(Icons.picture_as_pdf_outlined,
+                      color: AppColors.textMuted),
+                  onTap: () => Navigator.of(sheet).pop(m.month),
+                ),
+            ]),
+          ),
+          const SizedBox(height: 8),
+        ]),
+      ),
+    ),
+  );
+  if (month == null) return;
+  await _exportPdfFor(month, ref, messenger);
+}
+
+Future<void> _exportPdfFor(
+    DateTime month, WidgetRef ref, ScaffoldMessengerState messenger) async {
   final next = DateTime(month.year, month.month + 1);
   try {
     final db = ref.read(databaseProvider);

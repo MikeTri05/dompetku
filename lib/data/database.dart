@@ -348,6 +348,13 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
+  /// Tanggal semua transaksi (untuk daftar bulan yang punya data).
+  Future<List<DateTime>> transactionDates() async {
+    final rows =
+        await (selectOnly(transactions)..addColumns([transactions.date])).get();
+    return [for (final r in rows) r.read(transactions.date)!];
+  }
+
   // ---------- Transaksi ----------
 
   /// Transaksi dalam rentang [start, end), terbaru dulu.

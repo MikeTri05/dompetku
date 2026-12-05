@@ -44,7 +44,8 @@ void main() {
         t(makan, 1000 + i, 1 + i % 28, 'Jajan #$i'),
     ];
     final makanTotal = 85000 +
-        [for (var i = 0; i < extra; i++) 1000 + i].fold<int>(0, (a, b) => a + b);
+        [for (var i = 0; i < extra; i++) 1000 + i]
+            .fold<int>(0, (a, b) => a + b);
     final totals = [
       CategoryTotal(
           id: 2, name: 'Transport', color: transport.color, total: 295000),
@@ -73,6 +74,24 @@ void main() {
     expect(d.expense, 380000);
     expect(d.balance, -20000);
     expect(d.transactions.first.tx.note, 'Gaji Desember');
+  });
+
+  test('countByMonth: per bulan, terbaru dulu, lintas tahun', () {
+    final r = countByMonth([
+      DateTime(2026, 12, 1, 9),
+      DateTime(2026, 12, 31, 23, 59),
+      DateTime(2026, 11, 30),
+      DateTime(2025, 12, 5),
+      DateTime(2027, 1, 1),
+    ]);
+    expect(r.map((m) => m.month), [
+      DateTime(2027, 1),
+      DateTime(2026, 12),
+      DateTime(2026, 11),
+      DateTime(2025, 12),
+    ]);
+    expect(r.map((m) => m.count), [1, 2, 1, 1]);
+    expect(countByMonth(const []), isEmpty);
   });
 
   test('nama file', () {

@@ -72,6 +72,21 @@ void main() {
     });
   });
 
+  test('transactionDates mengembalikan tanggal semua transaksi', () async {
+    await db.addTransaction(
+        amount: 1,
+        type: TxType.expense,
+        categoryId: makanId,
+        date: DateTime(2026, 11, 3, 8));
+    await db.addTransaction(
+        amount: 2,
+        type: TxType.expense,
+        categoryId: makanId,
+        date: DateTime(2026, 12, 5, 12));
+    expect((await db.transactionDates())..sort(),
+        [DateTime(2026, 11, 3, 8), DateTime(2026, 12, 5, 12)]);
+  });
+
   test('balance: pemasukan − pengeluaran dalam rentang bulan', () async {
     final gaji = (await db.watchCategories(TxType.income).first).first.id;
     final transport = (await db.watchCategories(TxType.expense).first)

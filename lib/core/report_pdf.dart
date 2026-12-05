@@ -343,3 +343,23 @@ Future<Uint8List> buildMonthlyReportPdf(
   );
   return doc.save();
 }
+
+/// Jumlah transaksi dalam satu bulan.
+class MonthCount {
+  const MonthCount(this.month, this.count);
+
+  /// Selalu tanggal 1 bulan itu.
+  final DateTime month;
+  final int count;
+}
+
+/// Kelompokkan tanggal transaksi per bulan, terbaru dulu.
+List<MonthCount> countByMonth(Iterable<DateTime> dates) {
+  final counts = <DateTime, int>{};
+  for (final d in dates) {
+    final m = DateTime(d.year, d.month);
+    counts[m] = (counts[m] ?? 0) + 1;
+  }
+  final months = counts.keys.toList()..sort((a, b) => b.compareTo(a));
+  return [for (final m in months) MonthCount(m, counts[m]!)];
+}
