@@ -1,13 +1,18 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:pdf/widgets.dart' as pw;
 
+import '../core/budget.dart';
 import '../core/export.dart';
 import '../core/format.dart';
+import '../core/report_pdf.dart';
 import '../core/theme.dart';
 import '../data/backup.dart';
+import '../data/database.dart';
 import '../providers.dart';
 
 /// Rentang yang sangat lebar untuk "semua transaksi".
@@ -177,5 +182,42 @@ Future<void> restoreData(BuildContext context, WidgetRef ref) async {
   } catch (e) {
     // restoreBackup berjalan dalam satu transaksi: data lama tetap utuh.
     _toast(messenger, 'Gagal memulihkan, data lama tidak berubah: $e');
+  }
+}
+
+Future<pw.Font> _font(String weight) async => pw.Font.ttf(
+    await rootBundle.load('assets/google_fonts/PlusJakartaSans-$weight.ttf'));
+
+/// Laporan PDF untuk bulan yang sedang dilihat.
+Future<void> exportMonthlyPdf(BuildContext context, WidgetRef ref) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final month = ref.read(selectedMonthProvider);
+  final next = DateTime(month.year, month.month + 1);
+  try {
+    final db = ref.read(databaseProvider);
+    final transactions = await db.watchTransactions(month, next).first;
+    if (transactions.isEmpty) {
+      _toast(messenger, 'Tidak ada transaksi di ${formatMonth(month)}');
+      return;
+    }
+    _toast(messenger, 'Menyiapkan laporan ${formatMonth(month)}…');
+    final totals = await db.watchExpenseByCategory(month, next).first;
+    final data = MonthlyReportData(
+      month: month,
+      generatedAt: DateTime.now(),
+      transactions: transactions,
+      expenseByCategory: totals,
+      budgets: buildBudgetStatuses(
+        budgets: await db.watchBudgets().first,
+        expenseCategories: await db.watchCategories(TxType.expense).first,
+        totals: totals,
+      ),
+    );
+    final bytes = await buildMonthlyReportPdf(data,
+        regular: await _font('Regular'), bold: await _font('Bold'));
+    final saved = await _save(reportFileName(month), bytes, 'application/pdf');
+    if (saved) _toast(messenger, 'Laporan ${formatMonth(month)} tersimpan');
+  } catch (e) {
+    _toast(messenger, 'Gagal membuat laporan: $e');
   }
 }

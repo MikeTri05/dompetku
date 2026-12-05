@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/format.dart';
 import '../core/theme.dart';
+import '../providers.dart';
 import '../widgets/common.dart';
 import 'budgets_screen.dart';
 import 'categories_screen.dart';
@@ -11,14 +13,9 @@ import 'recurring_screen.dart';
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
-  void _comingSoon(BuildContext context, String feature) {
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text('$feature segera hadir')));
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final month = ref.watch(selectedMonthProvider);
     return SafeArea(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, kTabListBottomPadding),
@@ -97,8 +94,8 @@ class ProfileScreen extends ConsumerWidget {
             Expanded(
                 child: _ExportButton(
                     title: 'Laporan PDF',
-                    subtitle: 'Ringkasan bulanan',
-                    onTap: () => _comingSoon(context, 'Laporan PDF'))),
+                    subtitle: formatMonth(month),
+                    onTap: () => exportMonthlyPdf(context, ref))),
           ]),
           const SizedBox(height: 16),
           const SectionLabel('Cadangan'),
