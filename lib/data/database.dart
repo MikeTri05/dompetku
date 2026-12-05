@@ -48,7 +48,16 @@ class CategoryTotal {
 @DriftDatabase(tables: [Categories, Transactions])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
-      : super(executor ?? driftDatabase(name: 'dompetku'));
+      : super(executor ??
+            driftDatabase(
+              name: 'dompetku',
+              // Untuk web (Chrome): file ini ada di folder web/, versinya harus cocok
+              // dengan package sqlite3 & drift di pubspec.lock.
+              web: DriftWebOptions(
+                sqlite3Wasm: Uri.parse('sqlite3.wasm'),
+                driftWorker: Uri.parse('drift_worker.js'),
+              ),
+            ));
 
   @override
   int get schemaVersion => 1;
