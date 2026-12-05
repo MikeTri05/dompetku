@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/theme.dart';
 import '../widgets/common.dart';
 import 'budgets_screen.dart';
 import 'categories_screen.dart';
+import 'data_actions.dart';
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
   void _comingSoon(BuildContext context, String feature) {
@@ -15,7 +17,7 @@ class ProfileScreen extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return SafeArea(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, kTabListBottomPadding),
@@ -89,7 +91,7 @@ class ProfileScreen extends StatelessWidget {
                 child: _ExportButton(
                     title: 'Ekspor CSV',
                     subtitle: 'Untuk Excel/Sheets',
-                    onTap: () => _comingSoon(context, 'Ekspor CSV'))),
+                    onTap: () => exportCsv(context, ref))),
             const SizedBox(width: 10),
             Expanded(
                 child: _ExportButton(
@@ -97,6 +99,32 @@ class ProfileScreen extends StatelessWidget {
                     subtitle: 'Ringkasan bulanan',
                     onTap: () => _comingSoon(context, 'Laporan PDF'))),
           ]),
+          const SizedBox(height: 16),
+          const SectionLabel('Cadangan'),
+          const SizedBox(height: 8),
+          AppCard(
+            padding: EdgeInsets.zero,
+            radius: 16,
+            child: Column(children: [
+              _MenuTile(
+                icon: Icons.cloud_download_outlined,
+                label: 'Backup data',
+                onTap: () => backupData(context, ref),
+              ),
+              const Divider(height: 1, color: AppColors.divider),
+              _MenuTile(
+                icon: Icons.restore_rounded,
+                label: 'Pulihkan dari backup',
+                onTap: () => restoreData(context, ref),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Data hanya tersimpan di perangkat/browser ini. Backup berkala agar '
+            'tidak hilang saat ganti HP atau membersihkan data browser.',
+            style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+          ),
           const SizedBox(height: 24),
           const Text('DompetKu v1.0',
               textAlign: TextAlign.center,
