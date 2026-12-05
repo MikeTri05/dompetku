@@ -26,14 +26,16 @@ class AppCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: padding,
-      decoration: BoxDecoration(
-        color: AppColors.surface,
+    // Material (bukan kotak berwarna) agar efek sentuh ListTile di dalamnya
+    // tetap terlihat.
+    return Material(
+      color: AppColors.surface,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: AppColors.border),
+        side: BorderSide(color: AppColors.border),
       ),
-      child: child,
+      child: Padding(padding: padding, child: child),
     );
   }
 }
@@ -63,7 +65,8 @@ class CategoryBadge extends StatelessWidget {
         style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w700,
-          color: Color.lerp(c, Colors.black, 0.4),
+          color: Color.lerp(
+              c, AppColors.isDark ? Colors.white : Colors.black, 0.4),
         ),
       ),
     );
@@ -105,8 +108,8 @@ class TransactionTile extends StatelessWidget {
                           fontSize: 14, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 2),
                   Text(subtitle ?? item.category.name,
-                      style: const TextStyle(
-                          fontSize: 12, color: AppColors.textMuted)),
+                      style:
+                          TextStyle(fontSize: 12, color: AppColors.textMuted)),
                 ],
               ),
             ),
@@ -133,8 +136,9 @@ class MonthSwitcher extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final month = ref.watch(selectedMonthProvider);
-    final now = DateTime.now();
-    final isCurrent = month.year == now.year && month.month == now.month;
+    final startDay = ref.watch(monthStartDayProvider);
+    final isCurrent = isCurrentMonth(month, startDay: startDay);
+    final range = periodRangeLabel(month, startDay);
     void shift(int delta) => ref.read(selectedMonthProvider.notifier).state =
         DateTime(month.year, month.month + delta);
 
@@ -146,18 +150,24 @@ class MonthSwitcher extends ConsumerWidget {
           IconButton(
             tooltip: 'Bulan sebelumnya',
             onPressed: () => shift(-1),
-            icon: const Icon(Icons.chevron_left, color: AppColors.textMuted),
+            icon: Icon(Icons.chevron_left, color: AppColors.textMuted),
           ),
           Expanded(
-            child: Text(formatMonth(month),
-                textAlign: TextAlign.center,
-                style:
-                    const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(formatMonth(month),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontSize: 14, fontWeight: FontWeight.w600)),
+              if (range != null)
+                Text(range,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
+            ]),
           ),
           IconButton(
             tooltip: 'Bulan berikutnya',
             onPressed: isCurrent ? null : () => shift(1),
-            icon: const Icon(Icons.chevron_right, color: AppColors.textMuted),
+            icon: Icon(Icons.chevron_right, color: AppColors.textMuted),
           ),
         ],
       ),
@@ -234,7 +244,7 @@ class SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
         text.toUpperCase(),
-        style: const TextStyle(
+        style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w700,
             color: AppColors.textMuted,
@@ -251,7 +261,7 @@ class EmptyState extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 24),
         child: Text(message,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 13, color: AppColors.textMuted)),
+            style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
       );
 }
 
@@ -333,8 +343,7 @@ class BudgetStatusTile extends StatelessWidget {
                 child: Text(
                     '${formatRupiah(s.spent)} dari ${formatRupiah(s.limit)}',
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 12, color: AppColors.textMuted)),
+                    style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
               ),
               Text(remainingText,
                   style: TextStyle(

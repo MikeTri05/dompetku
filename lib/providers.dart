@@ -1,7 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/budget.dart';
+import 'core/period.dart';
+import 'core/settings.dart';
 import 'data/database.dart';
+
+export 'core/period.dart';
+export 'core/settings.dart';
 
 final databaseProvider = Provider<AppDatabase>((ref) {
   final db = AppDatabase();
@@ -12,24 +17,30 @@ final databaseProvider = Provider<AppDatabase>((ref) {
 /// Tab aktif di navigasi bawah: 0 Beranda, 1 Riwayat, 2 Statistik, 3 Profil.
 final navIndexProvider = StateProvider<int>((ref) => 0);
 
-/// Bulan yang sedang dilihat (selalu tanggal 1).
+/// Periode bulan yang sedang dilihat (selalu tanggal 1 bulan label periodenya,
+/// lihat core/period.dart). Kembali ke periode berjalan bila tanggal mulai
+/// bulan diubah.
 final selectedMonthProvider = StateProvider<DateTime>((ref) {
-  final now = DateTime.now();
-  return DateTime(now.year, now.month);
+  return periodOf(DateTime.now(), ref.watch(monthStartDayProvider));
 });
 
-DateTime _nextMonth(DateTime m) => DateTime(m.year, m.month + 1);
+/// [awal, akhir) periode yang sedang dilihat.
+final selectedRangeProvider = Provider<(DateTime, DateTime)>((ref) {
+  final month = ref.watch(selectedMonthProvider);
+  final startDay = ref.watch(monthStartDayProvider);
+  return (periodStart(month, startDay), periodEnd(month, startDay));
+});
 
 final monthTransactionsProvider = StreamProvider<List<TxWithCategory>>((ref) {
   final db = ref.watch(databaseProvider);
-  final month = ref.watch(selectedMonthProvider);
-  return db.watchTransactions(month, _nextMonth(month));
+  final (start, end) = ref.watch(selectedRangeProvider);
+  return db.watchTransactions(start, end);
 });
 
 final expenseByCategoryProvider = StreamProvider<List<CategoryTotal>>((ref) {
   final db = ref.watch(databaseProvider);
-  final month = ref.watch(selectedMonthProvider);
-  return db.watchExpenseByCategory(month, _nextMonth(month));
+  final (start, end) = ref.watch(selectedRangeProvider);
+  return db.watchExpenseByCategory(start, end);
 });
 
 class MonthSummary {
@@ -66,15 +77,18 @@ class MonthTotals {
 final lastSixMonthsProvider = StreamProvider<List<MonthTotals>>((ref) {
   final db = ref.watch(databaseProvider);
   final month = ref.watch(selectedMonthProvider);
-  final start = DateTime(month.year, month.month - 5);
-  return db.watchTransactions(start, _nextMonth(month)).map((items) {
+  final startDay = ref.watch(monthStartDayProvider);
+  final first = DateTime(month.year, month.month - 5);
+  return db
+      .watchTransactions(
+          periodStart(first, startDay), periodEnd(month, startDay))
+      .map((items) {
     final buckets =
-        List.generate(6, (i) => DateTime(start.year, start.month + i));
+        List.generate(6, (i) => DateTime(first.year, first.month + i));
     return buckets.map((m) {
       var income = 0, expense = 0;
       for (final i in items) {
-        final d = i.tx.date;
-        if (d.year != m.year || d.month != m.month) continue;
+        if (periodOf(i.tx.date, startDay) != m) continue;
         if (i.tx.type == TxType.income) {
           income += i.tx.amount;
         } else {
@@ -118,3 +132,19 @@ final budgetStatusProvider = Provider<AsyncValue<List<BudgetStatus>>>((ref) {
 final recurringProvider = StreamProvider<List<RecurringWithCategory>>((ref) {
   return ref.watch(databaseProvider).watchRecurring();
 });
+
+final categoryCountProvider = StreamProvider<int>(
+    (ref) => ref.watch(databaseProvider).watchCategoryCount());
+
+/// "Mencatat sejak": transaksi pertama atau pertama kali aplikasi dibuka,
+/// mana yang lebih awal.
+final recordingSinceProvider = StreamProvider<DateTime>((ref) {
+  final firstUse =
+      ref.watch(settingsProvider.select((s) => s.firstUse)) ?? DateTime.now();
+  return ref.watch(databaseProvider).watchFirstTransactionDate().map(
+      (first) => first != null && first.isBefore(firstUse) ? first : firstUse);
+});
+
+/// Nama pengguna yang sedang masuk; null bila belum ada akun.
+/// (Diisi oleh lapisan akun.)
+final accountNameProvider = Provider<String?>((ref) => null);

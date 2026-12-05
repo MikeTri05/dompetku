@@ -1,5 +1,6 @@
 import '../data/database.dart';
 import 'format.dart';
+import 'period.dart';
 
 /// Tingkat pemakaian anggaran.
 enum BudgetLevel {
@@ -95,13 +96,14 @@ String? budgetCrossingMessage({
 }
 
 /// Kontribusi satu transaksi ke saldo bulan [month]: +pemasukan, −pengeluaran,
-/// 0 jika di luar bulan itu.
+/// 0 jika di luar periode bulan itu (lihat period.dart).
 int balanceContribution(
     {required TxType type,
     required int amount,
     required DateTime date,
-    required DateTime month}) {
-  if (date.year != month.year || date.month != month.month) return 0;
+    required DateTime month,
+    int startDay = 1}) {
+  if (periodOf(date, startDay) != DateTime(month.year, month.month)) return 0;
   return type == TxType.income ? amount : -amount;
 }
 

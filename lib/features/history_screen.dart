@@ -112,8 +112,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                           child: Column(children: [
                             for (var i = 0; i < entry.value.length; i++) ...[
                               if (i > 0)
-                                const Divider(
-                                    height: 1, color: AppColors.divider),
+                                Divider(height: 1, color: AppColors.divider),
                               _SwipeTile(
                                 item: entry.value[i],
                                 onDelete: () => _delete(entry.value[i]),
@@ -124,7 +123,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       ),
                     ],
                     const SizedBox(height: 12),
-                    const Text(
+                    Text(
                         'Geser transaksi ke kiri untuk menghapus, ketuk untuk mengedit',
                         textAlign: TextAlign.center,
                         style: TextStyle(
@@ -170,7 +169,7 @@ class _DayHeader extends StatelessWidget {
         0,
         (a, i) =>
             a + (i.tx.type == TxType.income ? i.tx.amount : -i.tx.amount));
-    const style = TextStyle(
+    final style = TextStyle(
         fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textMuted);
     return Padding(
       padding: const EdgeInsets.fromLTRB(2, 14, 2, 8),

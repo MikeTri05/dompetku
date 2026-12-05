@@ -53,7 +53,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                       child: Column(children: [
                         for (var i = 0; i < items.length; i++) ...[
                           if (i > 0)
-                            const Divider(height: 1, color: AppColors.divider),
+                            Divider(height: 1, color: AppColors.divider),
                           Padding(
                             padding: const EdgeInsets.only(
                                 left: 14, right: 4, top: 6, bottom: 6),
@@ -77,7 +77,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                               ),
                               IconButton(
                                 tooltip: 'Edit ${items[i].name}',
-                                icon: const Icon(Icons.edit_outlined,
+                                icon: Icon(Icons.edit_outlined,
                                     size: 20, color: AppColors.textMuted),
                                 onPressed: () => showCategoryEditor(
                                     context, ref,
@@ -97,7 +97,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                   minimumSize: const Size.fromHeight(52),
                   backgroundColor: AppColors.primarySoft,
                   foregroundColor: AppColors.primary,
-                  side: const BorderSide(color: AppColors.primary, width: 1.5),
+                  side: BorderSide(color: AppColors.primary, width: 1.5),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16)),
                   textStyle: const TextStyle(

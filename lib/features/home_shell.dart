@@ -90,7 +90,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
         child: const Icon(Icons.add, size: 28),
       ),
       bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppColors.surface,
           border: Border(top: BorderSide(color: AppColors.border)),
         ),

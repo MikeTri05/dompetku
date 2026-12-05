@@ -1,5 +1,7 @@
 import 'package:intl/intl.dart';
 
+import 'period.dart';
+
 final _rupiah =
     NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
 
@@ -35,10 +37,10 @@ String initials(String name) {
 
 DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
-/// True jika [month] adalah bulan kalender saat ini.
-bool isCurrentMonth(DateTime month, {DateTime? now}) {
-  final n = now ?? DateTime.now();
-  return month.year == n.year && month.month == n.month;
+/// True jika [month] adalah periode yang sedang berjalan (lihat period.dart).
+bool isCurrentMonth(DateTime month, {DateTime? now, int startDay = 1}) {
+  final p = periodOf(now ?? DateTime.now(), startDay);
+  return month.year == p.year && month.month == p.month;
 }
 
 /// Label grup tanggal di Riwayat: "Hari ini · 1 Des", "Kemarin · 30 Nov", "28 Nov".

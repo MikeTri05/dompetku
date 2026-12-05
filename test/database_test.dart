@@ -18,6 +18,20 @@ void main() {
 
   tearDown(() => db.close());
 
+  test('jumlah kategori & tanggal transaksi pertama', () async {
+    final income = await db.watchCategories(TxType.income).first;
+    final expense = await db.watchCategories(TxType.expense).first;
+    expect(await db.watchCategoryCount().first, income.length + expense.length);
+    expect(await db.watchFirstTransactionDate().first, isNull);
+
+    for (final d in [DateTime(2026, 11, 3, 9), DateTime(2026, 10, 30, 8)]) {
+      await db.addTransaction(
+          amount: 1000, type: TxType.expense, categoryId: makanId, date: d);
+    }
+    expect(
+        await db.watchFirstTransactionDate().first, DateTime(2026, 10, 30, 8));
+  });
+
   group('anggaran', () {
     test('setBudget membuat lalu mengganti (upsert), removeBudget menghapus',
         () async {

@@ -7,6 +7,7 @@ import 'package:pdf/widgets.dart' as pw;
 import '../data/database.dart';
 import 'budget.dart';
 import 'format.dart';
+import 'period.dart';
 
 /// Semua data yang dibutuhkan laporan satu bulan.
 class MonthlyReportData {
@@ -16,6 +17,7 @@ class MonthlyReportData {
     required List<TxWithCategory> transactions,
     required this.expenseByCategory,
     required this.budgets,
+    this.startDay = 1,
   }) : transactions = [...transactions]..sort((a, b) {
             final c = a.tx.date.compareTo(b.tx.date);
             return c != 0 ? c : a.tx.id.compareTo(b.tx.id);
@@ -23,6 +25,9 @@ class MonthlyReportData {
 
   final DateTime month;
   final DateTime generatedAt;
+
+  /// Tanggal mulai periode bulanan (1 = bulan kalender).
+  final int startDay;
 
   /// Urut dari yang terlama.
   final List<TxWithCategory> transactions;
@@ -168,7 +173,11 @@ Future<Uint8List> buildMonthlyReportPdf(
                     pw.Text('DompetKu', style: st(10, color: _primary)),
                     pw.SizedBox(height: 2),
                     pw.Text('Laporan Keuangan', style: st(20, isBold: true)),
-                    pw.Text(monthName, style: st(13, color: _muted)),
+                    pw.Text(
+                        [monthName, periodRangeLabel(d.month, d.startDay)]
+                            .nonNulls
+                            .join(' · '),
+                        style: st(13, color: _muted)),
                   ]),
             ),
             pw.Text('Dibuat ${genFmt.format(d.generatedAt)}',
@@ -353,11 +362,11 @@ class MonthCount {
   final int count;
 }
 
-/// Kelompokkan tanggal transaksi per bulan, terbaru dulu.
-List<MonthCount> countByMonth(Iterable<DateTime> dates) {
+/// Kelompokkan tanggal transaksi per periode bulan, terbaru dulu.
+List<MonthCount> countByMonth(Iterable<DateTime> dates, {int startDay = 1}) {
   final counts = <DateTime, int>{};
   for (final d in dates) {
-    final m = DateTime(d.year, d.month);
+    final m = periodOf(d, startDay);
     counts[m] = (counts[m] ?? 0) + 1;
   }
   final months = counts.keys.toList()..sort((a, b) => b.compareTo(a));

@@ -147,20 +147,26 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   /// Dipanggil SETELAH transaksi tersimpan. Pesan bila transaksi ini membuat
   /// saldo bulannya berubah dari >= 0 menjadi minus.
   Future<String?> _deficitWarning(AppDatabase db) async {
-    final month = DateTime(_date.year, _date.month);
-    final after =
-        await db.balance(month, DateTime(_date.year, _date.month + 1));
+    final startDay = ref.read(monthStartDayProvider);
+    final month = periodOf(_date, startDay);
+    final after = await db.balance(
+        periodStart(month, startDay), periodEnd(month, startDay));
     final old = widget.existing?.tx;
     final before = after -
         balanceContribution(
-            type: _type, amount: _amount, date: _date, month: month) +
+            type: _type,
+            amount: _amount,
+            date: _date,
+            month: month,
+            startDay: startDay) +
         (old == null
             ? 0
             : balanceContribution(
                 type: old.type,
                 amount: old.amount,
                 date: old.date,
-                month: month));
+                month: month,
+                startDay: startDay));
     return deficitCrossingMessage(balanceBefore: before, balanceAfter: after);
   }
 
@@ -172,8 +178,10 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     final budget = await db.getBudget(categoryId);
     if (budget == null) return null;
 
-    final start = DateTime(_date.year, _date.month);
-    final end = DateTime(_date.year, _date.month + 1);
+    final startDay = ref.read(monthStartDayProvider);
+    final month = periodOf(_date, startDay);
+    final start = periodStart(month, startDay);
+    final end = periodEnd(month, startDay);
     final after = await db.expenseTotal(categoryId, start, end);
 
     // Total sebelum perubahan ini = sesudah − nominal baru + nominal lama
@@ -183,8 +191,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     if (old != null &&
         old.type == TxType.expense &&
         old.categoryId == categoryId &&
-        old.date.year == _date.year &&
-        old.date.month == _date.month) {
+        periodOf(old.date, startDay) == month) {
       before += old.amount;
     }
 
@@ -223,7 +230,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                 }),
               ),
               const SizedBox(height: 16),
-              const Text('Nominal',
+              Text('Nominal',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
               const SizedBox(height: 4),
@@ -239,7 +246,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
               Expanded(
                 child: ListView(
                   children: [
-                    const Text('Kategori',
+                    Text('Kategori',
                         style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
@@ -278,10 +285,12 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                             ),
                           ActionChip(
                             label: const Text('+ Kategori'),
-                            labelStyle: const TextStyle(
+                            labelStyle: TextStyle(
                                 fontSize: 13, color: AppColors.textMuted),
                             backgroundColor: Colors.transparent,
-                            side: const BorderSide(color: Color(0xFFB9C4BF)),
+                            side: BorderSide(
+                                color: AppColors.textMuted
+                                    .withValues(alpha: 0.45)),
                             shape: const StadiumBorder(),
                             onPressed: () async {
                               final id = await showCategoryEditor(context, ref,

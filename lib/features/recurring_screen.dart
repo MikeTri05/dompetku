@@ -54,8 +54,7 @@ class RecurringScreen extends ConsumerWidget {
                             child: Column(children: [
                               for (var i = 0; i < items.length; i++) ...[
                                 if (i > 0)
-                                  const Divider(
-                                      height: 1, color: AppColors.divider),
+                                  Divider(height: 1, color: AppColors.divider),
                                 _RuleTile(
                                   item: items[i],
                                   onTap: () => _openEditor(context, items[i]),
@@ -64,7 +63,7 @@ class RecurringScreen extends ConsumerWidget {
                             ]),
                           ),
                           const SizedBox(height: 12),
-                          const Text(
+                          Text(
                             'Transaksi dicatat otomatis saat aplikasi dibuka pada atau '
                             'setelah tanggalnya. Menghapus transaksi hasil otomatis tidak '
                             'membuatnya muncul lagi.',
@@ -106,8 +105,7 @@ class _MonthlySummary extends StatelessWidget {
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(label,
-                style:
-                    const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
             const SizedBox(height: 2),
             FittedBox(
               fit: BoxFit.scaleDown,
@@ -172,8 +170,7 @@ class _RuleTile extends ConsumerWidget {
               Text(subtitle,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontSize: 12, color: AppColors.textMuted)),
+                  style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
               const SizedBox(height: 2),
               Text('${isIncome ? '+' : '−'} ${formatRupiah(r.amount)}',
                   style: TextStyle(
@@ -429,7 +426,7 @@ class _RecurringEditorScreenState extends ConsumerState<RecurringEditorScreen> {
             Text(
               '${scheduleLabel(_nextDate)}.'
               '${isToday ? ' Transaksi pertama langsung dicatat hari ini.' : ''}',
-              style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+              style: TextStyle(fontSize: 12, color: AppColors.textMuted),
             ),
             const SizedBox(height: 16),
             TextField(

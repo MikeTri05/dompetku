@@ -22,7 +22,9 @@ class DashboardScreen extends ConsumerWidget {
     final budgets = ref.watch(budgetStatusProvider);
     final month = ref.watch(selectedMonthProvider);
     final periodLabel =
-        isCurrentMonth(month) ? 'bulan ini' : formatMonth(month);
+        isCurrentMonth(month, startDay: ref.watch(monthStartDayProvider))
+            ? 'bulan ini'
+            : formatMonth(month);
 
     return SafeArea(
       child: ListView(
@@ -34,7 +36,7 @@ class DashboardScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('DompetKu',
+                    Text('DompetKu',
                         style: TextStyle(
                             fontSize: 13, color: AppColors.textMuted)),
                     const SizedBox(height: 2),
@@ -48,12 +50,12 @@ class DashboardScreen extends ConsumerWidget {
                 tooltip: 'Pengaturan',
                 style: IconButton.styleFrom(
                   backgroundColor: AppColors.surface,
-                  side: const BorderSide(color: AppColors.border),
+                  side: BorderSide(color: AppColors.border),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14)),
                 ),
                 onPressed: () => ref.read(navIndexProvider.notifier).state = 3,
-                icon: const Icon(Icons.settings_outlined,
+                icon: Icon(Icons.settings_outlined,
                     color: AppColors.text, size: 20),
               ),
             ],
@@ -102,8 +104,7 @@ class DashboardScreen extends ConsumerWidget {
                 child: Column(
                   children: [
                     for (var i = 0; i < recent.length; i++) ...[
-                      if (i > 0)
-                        const Divider(height: 1, color: AppColors.divider),
+                      if (i > 0) Divider(height: 1, color: AppColors.divider),
                       TransactionTile(
                         item: recent[i],
                         subtitle:
@@ -265,7 +266,7 @@ class _CategoryCard extends StatelessWidget {
                         ],
                       )),
                       Column(mainAxisSize: MainAxisSize.min, children: [
-                        const Text('Total',
+                        Text('Total',
                             style: TextStyle(
                                 fontSize: 11, color: AppColors.textMuted)),
                         Text(formatCompact(sum),
@@ -328,9 +329,9 @@ class _BudgetCard extends StatelessWidget {
       return AppCard(
         padding: const EdgeInsets.fromLTRB(18, 14, 8, 14),
         child: Row(children: [
-          const Icon(Icons.savings_outlined, color: AppColors.primary),
+          Icon(Icons.savings_outlined, color: AppColors.primary),
           const SizedBox(width: 12),
-          const Expanded(
+          Expanded(
             child: Text('Batasi pengeluaran dengan anggaran bulanan',
                 style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
           ),
@@ -365,8 +366,7 @@ class _BudgetCard extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 2, bottom: 4),
               child: Text('+$hidden anggaran lainnya',
-                  style: const TextStyle(
-                      fontSize: 12, color: AppColors.textMuted)),
+                  style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
             ),
         ],
       ),

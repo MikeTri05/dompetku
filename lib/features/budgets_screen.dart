@@ -75,7 +75,7 @@ class _Body extends ConsumerWidget {
             radius: 16,
             child: Column(children: [
               for (var i = 0; i < statuses.length; i++) ...[
-                if (i > 0) const Divider(height: 1, color: AppColors.divider),
+                if (i > 0) Divider(height: 1, color: AppColors.divider),
                 BudgetStatusTile(
                   status: statuses[i],
                   onTap: () => showBudgetEditor(context, ref,
@@ -102,7 +102,7 @@ class _Body extends ConsumerWidget {
             radius: 16,
             child: Column(children: [
               for (var i = 0; i < unbudgeted.length; i++) ...[
-                if (i > 0) const Divider(height: 1, color: AppColors.divider),
+                if (i > 0) Divider(height: 1, color: AppColors.divider),
                 ListTile(
                   leading: CategoryBadge(
                       name: unbudgeted[i].name,
@@ -111,7 +111,7 @@ class _Body extends ConsumerWidget {
                   title: Text(unbudgeted[i].name,
                       style: const TextStyle(
                           fontSize: 14, fontWeight: FontWeight.w600)),
-                  trailing: const Text('+ Atur',
+                  trailing: Text('+ Atur',
                       style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
@@ -124,7 +124,7 @@ class _Body extends ConsumerWidget {
           ),
         ],
         const SizedBox(height: 16),
-        const Text(
+        Text(
           'Anggaran berlaku sama untuk setiap bulan. '
           'Peringatan muncul saat pemakaian mencapai $kBudgetWarningPercent% dan 100%.',
           textAlign: TextAlign.center,
@@ -135,7 +135,7 @@ class _Body extends ConsumerWidget {
   }
 }
 
-class _SummaryCard extends StatelessWidget {
+class _SummaryCard extends ConsumerWidget {
   const _SummaryCard(
       {required this.limit, required this.spent, required this.month});
   final int limit;
@@ -143,7 +143,7 @@ class _SummaryCard extends StatelessWidget {
   final DateTime month;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final level = budgetLevel(spent, limit);
     final remaining = limit - spent;
     return AppCard(
@@ -151,8 +151,8 @@ class _SummaryCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-              'Total anggaran · ${isCurrentMonth(month) ? 'bulan ini' : formatMonth(month)}',
-              style: const TextStyle(fontSize: 13, color: AppColors.textMuted)),
+              'Total anggaran · ${isCurrentMonth(month, startDay: ref.watch(monthStartDayProvider)) ? 'bulan ini' : formatMonth(month)}',
+              style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
           const SizedBox(height: 4),
           FittedBox(
             fit: BoxFit.scaleDown,
@@ -321,21 +321,20 @@ class _OverIncomeNotice extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFFBF1E3),
+        color: AppColors.warningSoft,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFEBD3A8)),
+        border: Border.all(color: AppColors.warningBorder),
       ),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Icon(Icons.warning_amber_rounded,
-            color: AppColors.warning, size: 20),
+        Icon(Icons.warning_amber_rounded, color: AppColors.warning, size: 20),
         const SizedBox(width: 10),
         Expanded(
           child: Text(
             'Total anggaran ${formatRupiah(totalBudget)} melebihi pemasukan '
             '${formatRupiah(income)} (lebih ${formatRupiah(over)}). '
             'Kurangi anggaran atau catat pemasukan lain.',
-            style: const TextStyle(
-                fontSize: 12.5, color: AppColors.text, height: 1.35),
+            style:
+                TextStyle(fontSize: 12.5, color: AppColors.text, height: 1.35),
           ),
         ),
       ]),

@@ -50,7 +50,8 @@ Future<_PeriodChoice?> _pickPeriod(
   final messenger = ScaffoldMessenger.of(context);
   final List<MonthCount> months;
   try {
-    months = countByMonth(await ref.read(databaseProvider).transactionDates());
+    months = countByMonth(await ref.read(databaseProvider).transactionDates(),
+        startDay: ref.read(monthStartDayProvider));
   } catch (e) {
     _toast(messenger, 'Gagal memuat daftar bulan: $e');
     return null;
@@ -61,6 +62,7 @@ Future<_PeriodChoice?> _pickPeriod(
   }
   if (!context.mounted) return null;
   final selected = ref.read(selectedMonthProvider);
+  final startDay = ref.read(monthStartDayProvider);
   final total = months.fold<int>(0, (a, m) => a + m.count);
 
   return showModalBottomSheet<_PeriodChoice>(
@@ -88,15 +90,14 @@ Future<_PeriodChoice?> _pickPeriod(
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(subtitle,
-                  style: const TextStyle(
-                      fontSize: 13, color: AppColors.textMuted)),
+                  style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
             ),
           ),
           Flexible(
             child: ListView(shrinkWrap: true, children: [
               if (includeAll) ...[
                 ListTile(
-                  leading: const Icon(Icons.all_inclusive_rounded,
+                  leading: Icon(Icons.all_inclusive_rounded,
                       color: AppColors.primary),
                   title: const Text('Semua transaksi',
                       style: TextStyle(fontWeight: FontWeight.w500)),
@@ -104,7 +105,7 @@ Future<_PeriodChoice?> _pickPeriod(
                   trailing: Icon(trailingIcon, color: AppColors.textMuted),
                   onTap: () => Navigator.of(sheet).pop((month: null)),
                 ),
-                const Divider(height: 1, color: AppColors.divider),
+                Divider(height: 1, color: AppColors.divider),
               ],
               for (final m in months)
                 ListTile(
@@ -119,8 +120,11 @@ Future<_PeriodChoice?> _pickPeriod(
                           fontWeight: m.month == selected
                               ? FontWeight.w700
                               : FontWeight.w500)),
-                  subtitle: Text('${m.count} transaksi'
-                      '${m.month == selected ? ' · sedang dilihat' : ''}'),
+                  subtitle: Text([
+                    periodRangeLabel(m.month, startDay),
+                    '${m.count} transaksi',
+                    if (m.month == selected) 'sedang dilihat',
+                  ].nonNulls.join(' · ')),
                   trailing: Icon(trailingIcon, color: AppColors.textMuted),
                   onTap: () => Navigator.of(sheet).pop((month: m.month)),
                 ),
@@ -143,13 +147,15 @@ Future<void> exportCsv(BuildContext context, WidgetRef ref) async {
       includeAll: true);
   if (choice == null) return;
   final month = choice.month;
+  final startDay = ref.read(monthStartDayProvider);
 
   try {
     final db = ref.read(databaseProvider);
     final items = month == null
         ? await db.watchTransactions(_allStart, _allEnd).first
         : await db
-            .watchTransactions(month, DateTime(month.year, month.month + 1))
+            .watchTransactions(
+                periodStart(month, startDay), periodEnd(month, startDay))
             .first;
     if (items.isEmpty) {
       _toast(messenger, 'Tidak ada transaksi untuk diekspor');
@@ -278,18 +284,21 @@ Future<void> exportMonthlyPdf(BuildContext context, WidgetRef ref) async {
 
 Future<void> _exportPdfFor(
     DateTime month, WidgetRef ref, ScaffoldMessengerState messenger) async {
-  final next = DateTime(month.year, month.month + 1);
+  final startDay = ref.read(monthStartDayProvider);
+  final start = periodStart(month, startDay);
+  final next = periodEnd(month, startDay);
   try {
     final db = ref.read(databaseProvider);
-    final transactions = await db.watchTransactions(month, next).first;
+    final transactions = await db.watchTransactions(start, next).first;
     if (transactions.isEmpty) {
       _toast(messenger, 'Tidak ada transaksi di ${formatMonth(month)}');
       return;
     }
     _toast(messenger, 'Menyiapkan laporan ${formatMonth(month)}…');
-    final totals = await db.watchExpenseByCategory(month, next).first;
+    final totals = await db.watchExpenseByCategory(start, next).first;
     final data = MonthlyReportData(
       month: month,
+      startDay: startDay,
       generatedAt: DateTime.now(),
       transactions: transactions,
       expenseByCategory: totals,

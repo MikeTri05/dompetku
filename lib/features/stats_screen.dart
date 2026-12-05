@@ -37,7 +37,7 @@ class StatsScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Row(children: [
+                Row(children: [
                   Expanded(
                     child: Text('Masuk vs keluar',
                         style: TextStyle(
@@ -89,8 +89,7 @@ class StatsScreen extends ConsumerWidget {
                         style: const TextStyle(
                             fontSize: 13, fontWeight: FontWeight.w600))),
                 Text(formatRupiah(t.total),
-                    style: const TextStyle(
-                        fontSize: 13, color: AppColors.textMuted)),
+                    style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
               ]),
               const SizedBox(height: 6),
               ClipRRect(
@@ -151,7 +150,8 @@ class _Insight extends StatelessWidget {
           width: 36,
           height: 36,
           decoration: BoxDecoration(
-              color: Colors.white, borderRadius: BorderRadius.circular(10)),
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(10)),
           child: Icon(icon, color: AppColors.primary, size: 18),
         ),
         const SizedBox(width: 12),
@@ -177,8 +177,7 @@ class _Legend extends StatelessWidget {
             decoration: BoxDecoration(
                 color: color, borderRadius: BorderRadius.circular(3))),
         const SizedBox(width: 5),
-        Text(label,
-            style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+        Text(label, style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
       ]);
 }
 
@@ -208,8 +207,10 @@ class _MonthlyBarChart extends StatelessWidget {
           getTooltipColor: (_) => AppColors.text,
           getTooltipItem: (group, groupIndex, rod, rodIndex) => BarTooltipItem(
             formatCompact(rod.toY.round()),
-            const TextStyle(
-                color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+            TextStyle(
+                color: AppColors.surface,
+                fontSize: 12,
+                fontWeight: FontWeight.w600),
           ),
         ),
       ),

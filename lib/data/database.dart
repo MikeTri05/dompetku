@@ -165,6 +165,14 @@ class AppDatabase extends _$AppDatabase {
         .watch();
   }
 
+  /// Jumlah semua kategori (pemasukan + pengeluaran).
+  Stream<int> watchCategoryCount() {
+    final count = categories.id.count();
+    return (selectOnly(categories)..addColumns([count]))
+        .map((r) => r.read(count) ?? 0)
+        .watchSingle();
+  }
+
   Future<int> addCategory(String name, int color, TxType type) =>
       into(categories).insert(
           CategoriesCompanion.insert(name: name, color: color, type: type));
@@ -353,6 +361,14 @@ class AppDatabase extends _$AppDatabase {
     final rows =
         await (selectOnly(transactions)..addColumns([transactions.date])).get();
     return [for (final r in rows) r.read(transactions.date)!];
+  }
+
+  /// Tanggal transaksi paling awal, null bila belum ada transaksi.
+  Stream<DateTime?> watchFirstTransactionDate() {
+    final first = transactions.date.min();
+    return (selectOnly(transactions)..addColumns([first]))
+        .map((r) => r.read(first))
+        .watchSingle();
   }
 
   // ---------- Transaksi ----------
