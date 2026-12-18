@@ -13,7 +13,6 @@ void main() {
   test('format ringkas', () {
     expect(formatCompact(3120000), '3,12 jt');
     expect(formatCompact(450000), '450 rb');
-    // Regresi: dulu tampil "1.000 rb".
     expect(formatCompact(999500), '1 jt');
     expect(formatCompact(999999), '1 jt');
     expect(formatCompact(999499), '999 rb');
@@ -37,7 +36,6 @@ void main() {
     expect(
         dayLabel(DateTime(2026, 12, 1, 8), now: now), startsWith('Hari ini'));
     expect(dayLabel(DateTime(2026, 11, 30), now: now), startsWith('Kemarin'));
-    // Lintas tahun.
     expect(dayLabel(DateTime(2025, 12, 31), now: DateTime(2026, 1, 1)),
         startsWith('Kemarin'));
     expect(dayLabel(DateTime(2026, 11, 29), now: now),

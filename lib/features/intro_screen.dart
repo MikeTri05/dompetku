@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
 
-/// Logo DompetKu (latar transparan) di atas kotak berwarna lembut.
 class AppLogo extends StatelessWidget {
   const AppLogo({super.key, this.size = 96});
   final double size;
@@ -27,7 +26,6 @@ class _Slide {
   final String title;
   final String body;
 
-  /// null = tampilkan logo.
   final IconData? icon;
 }
 
@@ -57,7 +55,6 @@ const _slides = [
   ),
 ];
 
-/// Intro slider yang tampil sekali saat aplikasi pertama kali dibuka.
 class IntroScreen extends StatefulWidget {
   const IntroScreen({super.key, required this.onDone});
   final VoidCallback onDone;

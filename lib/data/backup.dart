@@ -4,14 +4,10 @@ import 'package:drift/drift.dart';
 
 import 'database.dart';
 
-/// Penanda file backup Dompetku dan versi formatnya. Naikkan [kBackupVersion]
-/// hanya jika struktur JSON berubah, dan tetap dukung versi lama saat membaca.
 const kBackupFormat = 'dompetku-backup';
 
-/// Riwayat: 1 — kategori, transaksi, anggaran; 2 — + transaksi berulang.
 const kBackupVersion = 2;
 
-/// Isi satu file backup yang sudah divalidasi.
 class BackupData {
   const BackupData({
     required this.exportedAt,
@@ -42,7 +38,6 @@ class BackupData {
               'amount': t.amount,
               'type': t.type.name,
               'categoryId': t.categoryId,
-              // Waktu lokal tanpa zona, sama seperti yang ditampilkan aplikasi.
               'date': t.date.toIso8601String(),
               'note': t.note,
             },
@@ -69,8 +64,6 @@ class BackupData {
   Uint8List encode() => Uint8List.fromList(
       utf8.encode(const JsonEncoder.withIndent('  ').convert(toJson())));
 
-  /// Baca & validasi SELURUH isi file sebelum apa pun diubah di database.
-  /// Melempar [FormatException] berbahasa Indonesia jika file tidak valid.
   factory BackupData.decode(List<int> bytes) {
     Object? root;
     try {
@@ -177,7 +170,6 @@ class BackupData {
       budgets.add(BudgetEntry(categoryId: categoryId, amount: amount));
     }
 
-    // Versi 1 belum punya transaksi berulang.
     final recurring = <RecurringEntry>[];
     final ruleIds = <int>{};
     for (final m
@@ -227,7 +219,6 @@ class BackupData {
 }
 
 extension BackupDatabase on AppDatabase {
-  /// Ambil semua data sebagai satu backup.
   Future<BackupData> createBackup({required DateTime now}) async {
     return transaction(() async {
       return BackupData(
@@ -246,8 +237,6 @@ extension BackupDatabase on AppDatabase {
     });
   }
 
-  /// Ganti SELURUH data dengan isi backup, dalam satu transaksi: jika ada yang
-  /// gagal di tengah jalan, semua dibatalkan dan data lama tetap utuh.
   Future<void> restoreBackup(BackupData data) {
     return transaction(() async {
       await delete(budgets).go();

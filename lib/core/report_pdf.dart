@@ -9,7 +9,6 @@ import 'budget.dart';
 import 'format.dart';
 import 'period.dart';
 
-/// Semua data yang dibutuhkan laporan satu bulan.
 class MonthlyReportData {
   MonthlyReportData({
     required this.month,
@@ -26,10 +25,8 @@ class MonthlyReportData {
   final DateTime month;
   final DateTime generatedAt;
 
-  /// Tanggal mulai periode bulanan (1 = bulan kalender).
   final int startDay;
 
-  /// Urut dari yang terlama.
   final List<TxWithCategory> transactions;
   final List<CategoryTotal> expenseByCategory;
   final List<BudgetStatus> budgets;
@@ -46,7 +43,6 @@ class MonthlyReportData {
 String reportFileName(DateTime month) =>
     'dompetku-laporan-${DateFormat('yyyy-MM').format(month)}.pdf';
 
-// Warna disamakan dengan AppColors.
 final _primary = PdfColor.fromInt(0xFF2F6B63);
 final _text = PdfColor.fromInt(0xFF1D2826);
 final _muted = PdfColor.fromInt(0xFF5F6B68);
@@ -63,8 +59,6 @@ PdfColor _levelColor(BudgetLevel l) => switch (l) {
       BudgetLevel.over => _expense,
     };
 
-/// Bangun PDF laporan bulanan (A4). [regular] dan [bold] harus mendukung
-/// karakter Indonesia serta "−", "·" (Plus Jakarta Sans yang dibundel).
 Future<Uint8List> buildMonthlyReportPdf(
   MonthlyReportData d, {
   required pw.Font regular,
@@ -162,7 +156,6 @@ Future<Uint8List> buildMonthlyReportPdf(
         ]),
       ),
       build: (context) => [
-        // ---------- Judul ----------
         pw.Row(
           crossAxisAlignment: pw.CrossAxisAlignment.end,
           children: [
@@ -185,8 +178,6 @@ Future<Uint8List> buildMonthlyReportPdf(
           ],
         ),
         pw.SizedBox(height: 16),
-
-        // ---------- Ringkasan ----------
         pw.Row(children: [
           box('↓ Pemasukan', formatRupiah(d.income), _income),
           pw.SizedBox(width: 8),
@@ -204,8 +195,6 @@ Future<Uint8List> buildMonthlyReportPdf(
                 'Pengeluaran bulan ini melebihi pemasukan sebesar ${formatRupiah(-d.balance)}.',
                 style: st(9, color: _expense)),
           ),
-
-        // ---------- Per kategori ----------
         sectionTitle('Pengeluaran per kategori'),
         if (d.expenseByCategory.isEmpty)
           pw.Text('Tidak ada pengeluaran.', style: st(9, color: _muted))
@@ -248,8 +237,6 @@ Future<Uint8List> buildMonthlyReportPdf(
                 ]),
             ],
           ),
-
-        // ---------- Anggaran ----------
         if (d.budgets.isNotEmpty) ...[
           sectionTitle('Anggaran'),
           pw.Table(
@@ -292,8 +279,6 @@ Future<Uint8List> buildMonthlyReportPdf(
             ],
           ),
         ],
-
-        // ---------- Transaksi ----------
         sectionTitle('Daftar transaksi (${d.transactions.length})'),
         pw.Table(
           border: pw.TableBorder(
@@ -353,16 +338,13 @@ Future<Uint8List> buildMonthlyReportPdf(
   return doc.save();
 }
 
-/// Jumlah transaksi dalam satu bulan.
 class MonthCount {
   const MonthCount(this.month, this.count);
 
-  /// Selalu tanggal 1 bulan itu.
   final DateTime month;
   final int count;
 }
 
-/// Kelompokkan tanggal transaksi per periode bulan, terbaru dulu.
 List<MonthCount> countByMonth(Iterable<DateTime> dates, {int startDay = 1}) {
   final counts = <DateTime, int>{};
   for (final d in dates) {

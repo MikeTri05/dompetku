@@ -7,10 +7,6 @@ import '../core/theme.dart';
 import '../providers.dart';
 import 'intro_screen.dart';
 
-/// Masuk / daftar akun DompetKu (email & kata sandi).
-///
-/// Tampil sebagai layar awal (bisa "Lanjut tanpa akun"), atau dibuka dari
-/// Profil — dalam hal itu layar ditutup setelah berhasil masuk.
 class AuthScreen extends ConsumerStatefulWidget {
   const AuthScreen({super.key, this.register = false});
   final bool register;

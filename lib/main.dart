@@ -20,7 +20,6 @@ import 'firebase_options.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Aplikasi offline-first: pakai font yang dibundel di assets/google_fonts/, jangan unduh.
   GoogleFonts.config.allowRuntimeFetching = false;
   LicenseRegistry.addLicense(() async* {
     final license = await rootBundle.loadString('assets/google_fonts/OFL.txt');
@@ -32,7 +31,6 @@ Future<void> main() async {
     sharedPrefsProvider.overrideWithValue(prefs),
     firebaseReadyProvider.overrideWithValue(await _initFirebase()),
   ]);
-  // Jadwalkan ulang pengingat (mis. setelah zona waktu berubah); tidak ditunggu.
   final settings = container.read(settingsProvider);
   if (settings.reminderOn) {
     ReminderService.schedule(settings.reminderMinutes).ignore();
@@ -41,16 +39,11 @@ Future<void> main() async {
       container: container, child: const DompetKuApp()));
 }
 
-/// Akun & sinkronisasi hanya untuk Android dan web (platform yang
-/// dikonfigurasi di firebase_options.dart). Gagal = aplikasi tetap jalan
-/// tanpa akun.
 Future<bool> _initFirebase() async {
   if (!kIsWeb && defaultTargetPlatform != TargetPlatform.android) return false;
   try {
     await Firebase.initializeApp(
         options: DefaultFirebaseOptions.currentPlatform);
-    // Data utama ada di database lokal; cache Firestore tidak diperlukan dan
-    // membuat pembacaan "server" lebih bisa dipercaya.
     FirebaseFirestore.instance.settings =
         const Settings(persistenceEnabled: false);
     return true;
@@ -67,7 +60,6 @@ class DompetKuApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final dark = ref.watch(settingsProvider.select((s) => s.darkMode));
     return MaterialApp(
-      // AppColors berupa getter: bangun ulang seluruh pohon saat palet berganti.
       key: ValueKey(dark),
       title: 'DompetKu',
       debugShowCheckedModeBanner: false,
@@ -84,7 +76,6 @@ class DompetKuApp extends ConsumerWidget {
   }
 }
 
-/// Intro (sekali) → masuk/daftar (bisa dilewati) → aplikasi.
 class _AppGate extends ConsumerWidget {
   const _AppGate();
 

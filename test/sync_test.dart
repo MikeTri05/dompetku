@@ -8,7 +8,6 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Cloud di memori yang meniru CloudStore.
 class FakeCloud implements SyncBackend {
   String? json;
   CloudMeta? meta;
@@ -54,7 +53,6 @@ void main() {
     test('cloud tetap, perangkat berubah → unggah; tidak berubah → none', () {
       const s = LocalSyncState(uid: 'u', rev: 'B', hash: 'h1');
       expect(d(cloud, s, 'h2'), SyncAction.upload);
-      // Serialisasi beda dari cloud tapi perangkat tidak berubah: jangan unggah.
       expect(d(cloud, s, 'h1'), SyncAction.none);
     });
     test('cloud berubah, perangkat tidak → unduh; keduanya → konflik', () {
@@ -91,7 +89,6 @@ void main() {
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
       prefsA = await SharedPreferences.getInstance();
-      // Dua perangkat = dua instance prefs palsu terpisah.
       prefsB = _MemPrefs.create();
       dbA = AppDatabase(NativeDatabase.memory());
       dbB = AppDatabase(NativeDatabase.memory());
@@ -133,7 +130,6 @@ void main() {
           await dbB.watchTransactions(DateTime(2026), DateTime(2027)).first;
       expect(txB.single.tx.amount, 15000);
 
-      // Sinkron ulang di kedua sisi tidak mengunggah apa-apa lagi.
       await a.sync();
       await b.sync();
       expect(cloud.uploads, 1);
@@ -144,9 +140,9 @@ void main() {
     test('perubahan di B mengalir ke A; perubahan bersamaan = konflik',
         () async {
       final a = ctl(dbA, prefsA);
-      await a.sync(); // unggah data bawaan
+      await a.sync();
       final b = ctl(dbB, prefsB);
-      await b.sync(); // B kosong → unduh (tidak ada catatan pengguna)
+      await b.sync();
       expect(cloud.uploads, 1);
 
       await dbB.addTransaction(
@@ -165,7 +161,6 @@ void main() {
               .amount,
           20000);
 
-      // Keduanya berubah sebelum sinkron.
       await dbA.setBudget(await makan(dbA), 500000);
       await dbB.setBudget(await makan(dbB), 900000);
       await b.sync();
@@ -187,7 +182,7 @@ void main() {
 
       await dbA.setBudget(await makan(dbA), 300000);
       final a = ctl(dbA, prefsA);
-      await a.sync(); // akun baru di A & A berisi data → konflik
+      await a.sync();
       expect(a.state.phase, SyncPhase.conflict);
       await a.resolveConflict(keepCloud: false);
       expect(a.state.phase, SyncPhase.idle);
@@ -222,7 +217,6 @@ class _Offline implements SyncBackend {
       Future.error(Exception('offline'));
 }
 
-/// SharedPreferences kedua yang terpisah dari instance global tes.
 class _MemPrefs implements SharedPreferences {
   _MemPrefs._();
   static SharedPreferences create() => _MemPrefs._();

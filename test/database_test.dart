@@ -4,7 +4,6 @@ import 'package:dompetku/data/database.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  // Setiap tes membuka database baru di memori.
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
   late AppDatabase db;
@@ -66,16 +65,11 @@ void main() {
       Future<void> add(int amount, TxType type, int cat, DateTime d) => db
           .addTransaction(amount: amount, type: type, categoryId: cat, date: d);
 
-      await add(
-          10000, TxType.expense, makanId, DateTime(2026, 12, 1)); // awal bulan
-      await add(20000, TxType.expense, makanId,
-          DateTime(2026, 12, 31, 23, 59)); // akhir bulan
-      await add(40000, TxType.expense, makanId,
-          DateTime(2027, 1, 1)); // bulan berikut
-      await add(80000, TxType.expense, makanId,
-          DateTime(2026, 11, 30, 23, 59)); // bulan lalu
-      await add(
-          160000, TxType.income, gaji, DateTime(2026, 12, 10)); // pemasukan
+      await add(10000, TxType.expense, makanId, DateTime(2026, 12, 1));
+      await add(20000, TxType.expense, makanId, DateTime(2026, 12, 31, 23, 59));
+      await add(40000, TxType.expense, makanId, DateTime(2027, 1, 1));
+      await add(80000, TxType.expense, makanId, DateTime(2026, 11, 30, 23, 59));
+      await add(160000, TxType.income, gaji, DateTime(2026, 12, 10));
 
       final total =
           await db.expenseTotal(makanId, DateTime(2026, 12), DateTime(2027, 1));
@@ -114,13 +108,11 @@ void main() {
     await add(360000, TxType.income, gaji, DateTime(2026, 12, 1));
     await add(295000, TxType.expense, transport, DateTime(2026, 12, 3));
     await add(85000, TxType.expense, makanId, DateTime(2026, 12, 31, 23, 59));
-    await add(
-        999000, TxType.expense, makanId, DateTime(2027, 1, 1)); // bulan lain
+    await add(999000, TxType.expense, makanId, DateTime(2027, 1, 1));
     expect(await db.balance(dec, jan), -20000);
   });
 
   test('migrasi v1 -> v3: data lama tetap utuh, tabel baru tersedia', () async {
-    // Skema v1 persis seperti yang dibuat Drift sebelum fitur anggaran.
     final legacy = AppDatabase(NativeDatabase.memory(setup: (raw) {
       raw.execute(
           'CREATE TABLE "categories" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, '
@@ -139,7 +131,6 @@ void main() {
     }));
     addTearDown(legacy.close);
 
-    // Kategori tidak di-seed ulang (onCreate tidak boleh jalan).
     final expense = await legacy.watchCategories(TxType.expense).first;
     expect(expense.map((c) => c.name), ['Makan']);
     final income = await legacy.watchCategories(TxType.income).first;
@@ -151,7 +142,6 @@ void main() {
     expect(txs.map((t) => t.tx.amount).toSet(), {50000, 5000000});
     expect(txs.firstWhere((t) => t.tx.amount == 50000).tx.note, 'nasi');
 
-    // Tabel baru bisa dipakai.
     await legacy.setBudget(1, 300000);
     expect((await legacy.getBudget(1))!.amount, 300000);
 
@@ -214,8 +204,7 @@ void main() {
           categoryId: gajiId,
           firstDate: DateTime(2026, 10, 25),
           note: 'Gaji');
-      expect(
-          await db.generateDueRecurring(DateTime(2026, 12, 5)), 2); // Okt, Nov
+      expect(await db.generateDueRecurring(DateTime(2026, 12, 5)), 2);
       expect(await db.generateDueRecurring(DateTime(2026, 12, 5)), 0);
       final txs = await allTx();
       expect(txs.map((t) => t.tx.date),

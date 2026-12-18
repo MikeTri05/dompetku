@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Satu set warna aplikasi (terang atau gelap).
 class AppPalette {
   const AppPalette({
     required this.brightness,
@@ -39,7 +38,6 @@ class AppPalette {
       warningBorder,
       incomeBar;
 
-  /// Palet "Sage Calm" — sama persis dengan desain di kanvas.
   static const light = AppPalette(
     brightness: Brightness.light,
     primary: Color(0xFF2F6B63),
@@ -59,7 +57,6 @@ class AppPalette {
     incomeBar: Color(0xFFA9CFC6),
   );
 
-  /// Versi gelap: primary tetap cukup gelap agar teks putih di atasnya terbaca.
   static const dark = AppPalette(
     brightness: Brightness.dark,
     primary: Color(0xFF3B8579),
@@ -80,9 +77,6 @@ class AppPalette {
   );
 }
 
-/// Warna aktif. Berupa getter (bukan const) agar ikut berganti saat mode gelap
-/// diubah; seluruh pohon widget dibangun ulang ketika palet berganti
-/// (lihat main.dart).
 class AppColors {
   static AppPalette palette = AppPalette.light;
 
@@ -103,19 +97,17 @@ class AppColors {
   static Color get warningBorder => palette.warningBorder;
   static Color get incomeBar => palette.incomeBar;
 
-  /// Warna kategori untuk grafik (dipilih saat membuat kategori).
   static const categoryPalette = <int>[
-    0xFF5E9C93, // teal
-    0xFFD9B26A, // sand
-    0xFF7C93B5, // slate blue
-    0xFFC98A6B, // clay
-    0xFF9DB58A, // sage
-    0xFFA894B5, // lavender
-    0xFFB9C4BF, // grey
+    0xFF5E9C93,
+    0xFFD9B26A,
+    0xFF7C93B5,
+    0xFFC98A6B,
+    0xFF9DB58A,
+    0xFFA894B5,
+    0xFFB9C4BF,
   ];
 }
 
-/// Tema untuk [palette]; juga menjadikannya palet aktif [AppColors].
 ThemeData buildAppTheme([AppPalette palette = AppPalette.light]) {
   AppColors.palette = palette;
   final base = ThemeData(

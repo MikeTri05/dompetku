@@ -114,10 +114,8 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
   }
 }
 
-/// Sama dengan `withLength(max: 40)` pada tabel Categories.
 const _maxCategoryName = 40;
 
-/// Bottom sheet tambah/edit kategori. Mengembalikan id kategori yang disimpan.
 Future<int?> showCategoryEditor(
   BuildContext context,
   WidgetRef ref, {
@@ -150,7 +148,6 @@ Future<int?> showCategoryEditor(
             setSheet(() => error = 'Nama kategori wajib diisi');
             return;
           }
-          // Batas DB dihitung per code unit (emoji bisa dihitung 2), bukan per karakter tampilan.
           if (value.length > _maxCategoryName) {
             setSheet(() => error = 'Nama terlalu panjang');
             return;

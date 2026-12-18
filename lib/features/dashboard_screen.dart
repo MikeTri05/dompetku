@@ -174,8 +174,6 @@ class _BalanceCard extends StatelessWidget {
                 style: const TextStyle(fontSize: 13, color: Color(0xDDFFFFFF))),
             if (deficit) ...[
               const SizedBox(width: 8),
-              // Badge mengisi sisa lebar (rata kanan) dan memotong teks bila
-              // ruang tidak cukup, mis. HP kecil dengan ukuran huruf besar.
               Flexible(
                 child: Align(
                   alignment: Alignment.centerRight,
@@ -313,7 +311,6 @@ class _CategoryCard extends StatelessWidget {
   }
 }
 
-/// Ringkasan anggaran: maksimal 3 yang paling terpakai.
 class _BudgetCard extends StatelessWidget {
   const _BudgetCard({required this.statuses});
   final List<BudgetStatus> statuses;

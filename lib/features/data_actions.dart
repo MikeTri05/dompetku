@@ -15,7 +15,6 @@ import '../data/backup.dart';
 import '../data/database.dart';
 import '../providers.dart';
 
-/// Rentang yang sangat lebar untuk "semua transaksi".
 final _allStart = DateTime(1900);
 final _allEnd = DateTime(9999);
 
@@ -23,8 +22,6 @@ void _toast(ScaffoldMessengerState m, String text) => m
   ..clearSnackBars()
   ..showSnackBar(SnackBar(content: Text(text)));
 
-/// Simpan [bytes] lewat dialog simpan (Windows/Android) atau unduhan (web).
-/// Mengembalikan false jika pengguna membatalkan.
 Future<bool> _save(String fileName, Uint8List bytes, String mimeType) async {
   final uri = await FilePicker.saveFile(
     fileName: fileName,
@@ -34,11 +31,8 @@ Future<bool> _save(String fileName, Uint8List bytes, String mimeType) async {
   return uri != null;
 }
 
-/// Hasil pemilihan periode: [month] null berarti "semua transaksi".
 typedef _PeriodChoice = ({DateTime? month});
 
-/// Lembar pemilih bulan: hanya bulan yang punya transaksi, terbaru dulu, bulan
-/// yang sedang dilihat ditandai. Mengembalikan null bila dibatalkan / kosong.
 Future<_PeriodChoice?> _pickPeriod(
   BuildContext context,
   WidgetRef ref, {
@@ -137,7 +131,6 @@ Future<_PeriodChoice?> _pickPeriod(
   );
 }
 
-/// Ekspor CSV: pilih satu bulan atau semua transaksi.
 Future<void> exportCsv(BuildContext context, WidgetRef ref) async {
   final messenger = ScaffoldMessenger.of(context);
   final choice = await _pickPeriod(context, ref,
@@ -177,7 +170,6 @@ Future<void> exportCsv(BuildContext context, WidgetRef ref) async {
   }
 }
 
-/// Simpan seluruh data ke satu file .json.
 Future<void> backupData(BuildContext context, WidgetRef ref) async {
   final messenger = ScaffoldMessenger.of(context);
   try {
@@ -194,14 +186,10 @@ Future<void> backupData(BuildContext context, WidgetRef ref) async {
   }
 }
 
-/// Pilih file backup, validasi, konfirmasi, lalu ganti seluruh data.
 Future<void> restoreData(BuildContext context, WidgetRef ref) async {
   final messenger = ScaffoldMessenger.of(context);
   final BackupData data;
   try {
-    // Di Android, filter ekstensi bergantung pada tipe MIME yang dilaporkan
-    // aplikasi file; sebagian menandai .json sebagai octet-stream sehingga file
-    // backup tidak bisa dipilih. Isi file tetap divalidasi penuh di bawah.
     final androidApp =
         !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
     final file = await FilePicker.pickFile(
@@ -210,7 +198,6 @@ Future<void> restoreData(BuildContext context, WidgetRef ref) async {
       allowedExtensions: androidApp ? null : const ['json'],
     );
     if (file == null) return;
-    // Validasi penuh SEBELUM menyentuh database.
     data = BackupData.decode(await file.readAsBytes());
   } on FormatException catch (e) {
     _toast(messenger, e.message);
@@ -251,7 +238,6 @@ Future<void> restoreData(BuildContext context, WidgetRef ref) async {
   try {
     final db = ref.read(databaseProvider);
     await db.restoreBackup(data);
-    // Jadwal berulang dari backup yang sudah jatuh tempo langsung dicatat.
     var generated = 0;
     try {
       generated = await db.generateDueRecurring(DateTime.now());
@@ -262,7 +248,6 @@ Future<void> restoreData(BuildContext context, WidgetRef ref) async {
             ? 'Data berhasil dipulihkan · $generated transaksi berulang dicatat'
             : 'Data berhasil dipulihkan');
   } catch (e) {
-    // restoreBackup berjalan dalam satu transaksi: data lama tetap utuh.
     _toast(messenger, 'Gagal memulihkan, data lama tidak berubah: $e');
   }
 }
@@ -270,7 +255,6 @@ Future<void> restoreData(BuildContext context, WidgetRef ref) async {
 Future<pw.Font> _font(String weight) async => pw.Font.ttf(
     await rootBundle.load('assets/google_fonts/PlusJakartaSans-$weight.ttf'));
 
-/// Pilih bulan (hanya bulan yang punya transaksi), lalu buat laporan PDF-nya.
 Future<void> exportMonthlyPdf(BuildContext context, WidgetRef ref) async {
   final messenger = ScaffoldMessenger.of(context);
   final choice = await _pickPeriod(context, ref,

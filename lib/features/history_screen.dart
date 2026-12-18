@@ -20,8 +20,6 @@ class HistoryScreen extends ConsumerStatefulWidget {
 class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   _Filter _filter = _Filter.all;
 
-  /// Id yang baru digeser: langsung disembunyikan agar Dismissible tidak
-  /// menunggu stream database (menghindari error "dismissed widget still in tree").
   final Set<int> _hidden = {};
 
   Future<void> _delete(TxWithCategory item) async {
@@ -39,7 +37,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             try {
               await db.restoreTransaction(item.tx);
             } catch (_) {
-              // Mis. kategorinya sudah dihapus selama snackbar tampil (FK gagal).
               messenger.showSnackBar(const SnackBar(
                 content: Text('Gagal memulihkan: kategorinya sudah dihapus'),
               ));

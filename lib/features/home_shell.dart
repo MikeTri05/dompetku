@@ -40,7 +40,6 @@ class _HomeShellState extends ConsumerState<HomeShell>
     if (state == AppLifecycleState.resumed) _onResume();
   }
 
-  /// Ambil perubahan dari perangkat lain dulu, baru catat transaksi berulang.
   Future<void> _onResume() async {
     try {
       await ref
@@ -51,15 +50,11 @@ class _HomeShellState extends ConsumerState<HomeShell>
     _runRecurring();
   }
 
-  /// Catat transaksi berulang yang sudah jatuh tempo (saat dibuka / kembali
-  /// aktif). Kegagalan tidak mengganggu pemakaian aplikasi.
   Future<void> _runRecurring() async {
     if (_runningRecurring || !mounted) return;
     _runningRecurring = true;
     final messenger = ScaffoldMessenger.of(context);
     try {
-      // Tunggu sinkron pertama agar transaksi berulang yang sudah dicatat
-      // perangkat lain tidak dicatat dua kali.
       final sync = ref.read(syncControllerProvider);
       if (sync != null) {
         await sync.firstSync
@@ -77,7 +72,6 @@ class _HomeShellState extends ConsumerState<HomeShell>
         ));
       }
     } catch (_) {
-      // Dicoba lagi saat aplikasi aktif berikutnya.
     } finally {
       _runningRecurring = false;
     }
@@ -86,7 +80,6 @@ class _HomeShellState extends ConsumerState<HomeShell>
   @override
   Widget build(BuildContext context) {
     final index = ref.watch(navIndexProvider);
-    // Menjaga pengendali sinkron tetap hidup selama aplikasi terbuka.
     ref.watch(syncControllerProvider);
     ref.listen(syncStatusProvider, (prev, next) {
       final controller = ref.read(syncControllerProvider);
@@ -140,7 +133,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
                     label: 'Riwayat',
                     index: 1,
                     current: index),
-                const SizedBox(width: 72), // ruang untuk tombol tambah
+                const SizedBox(width: 72),
                 _NavItem(
                     icon: Icons.bar_chart_rounded,
                     label: 'Statistik',

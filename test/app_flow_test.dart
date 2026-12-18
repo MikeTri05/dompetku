@@ -37,7 +37,6 @@ void main() {
         container: container, child: const DompetKuApp()));
     await tester.pumpAndSettle();
 
-    // Intro: lanjut sampai slide terakhir lalu "Mulai".
     expect(find.text('Selamat datang di DompetKu'), findsOneWidget);
     for (var i = 0; i < 3; i++) {
       await tester.tap(find.text('Lanjut'));
@@ -48,17 +47,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(prefs.getBool('introSeen'), isTrue);
 
-    // Profil.
     await tester.tap(find.text('Profil'));
     await tester.pumpAndSettle();
     expect(find.text('Pengguna DompetKu'), findsOneWidget);
     expect(find.textContaining('Mencatat sejak'), findsOneWidget);
-    expect(find.text('9'), findsOneWidget); // 9 kategori bawaan
-    // Lingkungan tes dianggap Android: pengingat tersedia, default 20.00.
+    expect(find.text('9'), findsOneWidget);
     expect(find.textContaining('Setiap hari pukul 20.00'), findsOneWidget);
 
-    // Mode gelap: seluruh aplikasi dibangun ulang, tetap di tab Profil.
-    // Gulir sampai bawah agar baris tidak tertutup navigasi bawah.
     await tester.drag(find.byType(ListView), const Offset(0, -2000));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Mode gelap'));
@@ -67,7 +62,6 @@ void main() {
     expect(prefs.getBool('darkMode'), isTrue);
     expect(find.text('Mode gelap'), findsOneWidget);
 
-    // Tanggal mulai bulan.
     await tester.drag(find.byType(ListView), const Offset(0, -2000));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Mulai bulan pada tanggal'));
@@ -76,13 +70,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(container.read(monthStartDayProvider), 25);
 
-    // Beranda menampilkan rentang periode di pemilih bulan.
     await tester.tap(find.text('Beranda'));
     await tester.pumpAndSettle();
     expect(find.textContaining(' – '), findsWidgets);
 
-    // Lepas semua stream drift sebelum tes selesai; database di memori
-    // dibuang bersama proses tes.
     await tester.pumpWidget(const SizedBox());
     container.dispose();
     await tester.pump(const Duration(seconds: 1));

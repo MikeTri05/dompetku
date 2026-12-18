@@ -8,11 +8,8 @@ import '../core/theme.dart';
 import '../data/database.dart';
 import '../providers.dart';
 
-/// Jarak bawah daftar di layar tab agar item terakhir tidak tertutup
-/// tombol + (FAB centerDocked menjorok ±28 px di atas navigasi bawah).
 const double kTabListBottomPadding = 88;
 
-/// Kartu putih dengan garis tipis — dipakai di hampir semua layar.
 class AppCard extends StatelessWidget {
   const AppCard(
       {super.key,
@@ -26,8 +23,6 @@ class AppCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Material (bukan kotak berwarna) agar efek sentuh ListTile di dalamnya
-    // tetap terlihat.
     return Material(
       color: AppColors.surface,
       clipBehavior: Clip.antiAlias,
@@ -40,7 +35,6 @@ class AppCard extends StatelessWidget {
   }
 }
 
-/// Kotak inisial kategori, misalnya "MA" dengan latar warna kategori yang lembut.
 class CategoryBadge extends StatelessWidget {
   const CategoryBadge(
       {super.key, required this.name, required this.color, this.size = 40});
@@ -73,7 +67,6 @@ class CategoryBadge extends StatelessWidget {
   }
 }
 
-/// Baris satu transaksi.
 class TransactionTile extends StatelessWidget {
   const TransactionTile(
       {super.key, required this.item, this.subtitle, this.onTap});
@@ -129,7 +122,6 @@ class TransactionTile extends StatelessWidget {
   }
 }
 
-/// ◀ Desember 2026 ▶
 class MonthSwitcher extends ConsumerWidget {
   const MonthSwitcher({super.key});
 
@@ -175,7 +167,6 @@ class MonthSwitcher extends ConsumerWidget {
   }
 }
 
-/// Toggle dua pilihan berbentuk pil (Pemasukan / Pengeluaran).
 class TypeToggle extends StatelessWidget {
   const TypeToggle(
       {super.key, required this.value, required this.onChanged, this.labels});
@@ -183,7 +174,6 @@ class TypeToggle extends StatelessWidget {
   final TxType value;
   final ValueChanged<TxType> onChanged;
 
-  /// Label untuk [income, expense].
   final List<String>? labels;
 
   @override
@@ -271,7 +261,6 @@ Color budgetLevelColor(BudgetLevel level) => switch (level) {
       BudgetLevel.over => AppColors.expense,
     };
 
-/// Bar pemakaian anggaran; penuh (merah) bila terlampaui.
 class BudgetProgressBar extends StatelessWidget {
   const BudgetProgressBar(
       {super.key, required this.spent, required this.limit});
@@ -296,7 +285,6 @@ class BudgetProgressBar extends StatelessWidget {
   }
 }
 
-/// Satu baris anggaran: badge, nama, "Rp x dari Rp y", bar, dan sisa.
 class BudgetStatusTile extends StatelessWidget {
   const BudgetStatusTile({super.key, required this.status, this.onTap});
   final BudgetStatus status;
@@ -360,8 +348,6 @@ class BudgetStatusTile extends StatelessWidget {
   }
 }
 
-/// Input nominal: hanya angka, tampil dengan pemisah ribuan ("1.500.000").
-/// Posisi kursor dipertahankan saat mengedit di tengah angka.
 class RupiahInputFormatter extends TextInputFormatter {
   RupiahInputFormatter({this.maxDigits = 12});
   final int maxDigits;
@@ -377,13 +363,11 @@ class RupiahInputFormatter extends TextInputFormatter {
     return b.toString();
   }
 
-  /// Rupiah tanpa sen: buang bagian desimal ("1.500.000,00" -> "1.500.000").
   static String _dropDecimals(String text) {
     final comma = text.indexOf(',');
     return comma < 0 ? text : text.substring(0, comma);
   }
 
-  /// "1.500.000" -> 1500000; kosong/tidak valid -> 0.
   static int parse(String text) =>
       int.tryParse(_dropDecimals(text).replaceAll(_nonDigit, '')) ?? 0;
 
@@ -397,8 +381,6 @@ class RupiahInputFormatter extends TextInputFormatter {
         ? newValue.selection.extentOffset.clamp(0, text.length)
         : text.length;
 
-    // Backspace tepat setelah titik: hapus angka sebelum titik itu,
-    // bukan hanya titiknya (yang akan muncul lagi saat dikelompokkan).
     final old = oldValue.text;
     if (old.length - text.length == 1 &&
         newValue.selection.isCollapsed &&

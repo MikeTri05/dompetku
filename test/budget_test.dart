@@ -35,13 +35,12 @@ void main() {
       budgets: const [
         BudgetEntry(categoryId: 1, amount: 1000),
         BudgetEntry(categoryId: 2, amount: 1000),
-        BudgetEntry(categoryId: 99, amount: 1000), // kategori tidak ada
+        BudgetEntry(categoryId: 99, amount: 1000),
       ],
       expenseCategories: [cat(1, 'Makan'), cat(2, 'Transport'), cat(3, 'Kos')],
       totals: const [
         CategoryTotal(id: 2, name: 'Transport', color: 0, total: 900),
-        CategoryTotal(
-            id: 3, name: 'Kos', color: 0, total: 5000), // tanpa anggaran
+        CategoryTotal(id: 3, name: 'Kos', color: 0, total: 5000),
       ],
     );
     expect(result.map((s) => s.category.id), [2, 1]);
@@ -103,11 +102,9 @@ void main() {
 
     test('edit di tengah: kursor tetap di posisinya (bukan lompat ke akhir)',
         () {
-      // "1|.500.000" -> backspace hapus "1" -> ".500.000", kursor 0
       final r1 = f.formatEditUpdate(at('1.500.000', 1), at('.500.000', 0));
       expect(r1.text, '500.000');
       expect(r1.selection.baseOffset, 0);
-      // ketik "2" di depan -> "2500.000", kursor 1
       final r2 = f.formatEditUpdate(r1, at('2500.000', 1));
       expect(r2.text, '2.500.000');
       expect(r2.selection.baseOffset, 1);
@@ -115,7 +112,6 @@ void main() {
     });
 
     test('backspace tepat setelah titik menghapus angka sebelum titik', () {
-      // "1.|500.000" -> backspace menghapus "." -> "1500.000", kursor 1
       final r = f.formatEditUpdate(at('1.500.000', 2), at('1500.000', 1));
       expect(r.text, '500.000');
       expect(r.selection.baseOffset, 0);
@@ -170,7 +166,6 @@ void main() {
     });
 
     test('pesan hanya saat saldo berubah dari >= 0 menjadi minus', () {
-      // Contoh: gaji 360rb, transport 295rb (saldo 65rb), lalu makan 85rb.
       expect(deficitCrossingMessage(balanceBefore: 65000, balanceAfter: -20000),
           'Pengeluaran bulan ini melebihi pemasukan · saldo −Rp 20.000');
       expect(deficitCrossingMessage(balanceBefore: 0, balanceAfter: -1),
@@ -188,8 +183,7 @@ void main() {
       expect(budgetOverIncome(totalBudget: 400000, income: 360000), 40000);
       expect(budgetOverIncome(totalBudget: 350000, income: 360000), isNull);
       expect(budgetOverIncome(totalBudget: 360000, income: 360000), isNull);
-      expect(budgetOverIncome(totalBudget: 400000, income: 0),
-          isNull); // belum gajian
+      expect(budgetOverIncome(totalBudget: 400000, income: 0), isNull);
     });
   });
 }

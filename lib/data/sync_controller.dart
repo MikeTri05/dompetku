@@ -20,7 +20,6 @@ class SyncStatus {
   final SyncPhase phase;
   final DateTime? lastSyncedAt;
 
-  /// Pesan singkat bila sinkron terakhir gagal.
   final String? error;
 
   SyncStatus copyWith(
@@ -37,12 +36,6 @@ const _kRev = 'sync.rev';
 const _kHash = 'sync.hash';
 const _kAt = 'sync.at';
 
-/// Menjaga data perangkat & cloud tetap sama untuk akun [uid].
-///
-/// Sinkron berjalan saat dimulai, beberapa detik setelah data berubah, saat
-/// perangkat lain mengunggah, dan saat diminta. Hanya satu sinkron berjalan
-/// pada satu waktu; permintaan selama berjalan digabung menjadi satu putaran
-/// berikutnya.
 class SyncController extends StateNotifier<SyncStatus> {
   SyncController({
     required this.uid,
@@ -73,10 +66,8 @@ class SyncController extends StateNotifier<SyncStatus> {
   bool _again = false;
   final _firstSync = Completer<void>();
 
-  /// Status saat ini (untuk dibaca dari luar).
   SyncStatus get status => state;
 
-  /// Selesai setelah sinkron pertama (berhasil atau tidak).
   Future<void> get firstSync => _firstSync.future;
 
   void start() {
@@ -92,7 +83,6 @@ class SyncController extends StateNotifier<SyncStatus> {
     _timer = Timer(debounce, sync);
   }
 
-  /// Sinkronkan sekarang. Aman dipanggil berkali-kali.
   Future<void> sync() {
     _timer?.cancel();
     if (!mounted || state.phase == SyncPhase.conflict) return Future.value();
@@ -104,7 +94,6 @@ class SyncController extends StateNotifier<SyncStatus> {
   }
 
   Future<void> _loop() async {
-    // Dibatasi agar cloud yang rusak/terus berubah tidak memicu loop tanpa akhir.
     var rounds = 0;
     do {
       _again = false;
@@ -163,7 +152,6 @@ class SyncController extends StateNotifier<SyncStatus> {
           }
       }
     } on CloudChangedException {
-      // Perangkat lain baru mengunggah: ulangi dengan data cloud terbaru.
       _again = true;
     } on CloudInconsistentException {
       _again = true;
@@ -182,12 +170,9 @@ class SyncController extends StateNotifier<SyncStatus> {
     final json = await _backend.download(cloud);
     final data = BackupData.decode(utf8.encode(json));
     await _db.restoreBackup(data);
-    // Hash dihitung dari isi perangkat SETELAH dipulihkan (lihat decideSync).
     await _remember(cloud.rev, contentHash(await _localJson()));
   }
 
-  /// Jawaban pengguna atas konflik: pakai data cloud, atau timpa cloud dengan
-  /// data perangkat ini.
   Future<void> resolveConflict({required bool keepCloud}) async {
     if (state.phase != SyncPhase.conflict) return;
     state = state.copyWith(phase: SyncPhase.syncing);
@@ -202,21 +187,18 @@ class SyncController extends StateNotifier<SyncStatus> {
         await _remember(rev, contentHash(json));
       }
     } catch (e) {
-      // Tetap konflik; pengguna bisa mencoba lagi.
       if (mounted) {
         state = state.copyWith(phase: SyncPhase.conflict, error: '$e');
       }
     }
   }
 
-  /// True bila ada perubahan perangkat yang belum masuk cloud.
   Future<bool> hasUnsyncedChanges() async {
     final l = _local;
     if (l.uid != uid || l.hash == null) return await _db.hasUserData();
     return contentHash(await _localJson()) != l.hash;
   }
 
-  /// Lupakan status sinkron (saat keluar akun).
   static Future<void> clearLocalState(SharedPreferences prefs) async {
     for (final k in [_kUid, _kRev, _kHash, _kAt]) {
       await prefs.remove(k);

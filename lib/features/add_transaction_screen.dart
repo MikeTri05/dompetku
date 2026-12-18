@@ -11,7 +11,6 @@ import '../providers.dart';
 import '../widgets/common.dart';
 import 'categories_screen.dart';
 
-/// Tambah transaksi baru, atau edit jika [existing] diisi.
 class AddTransactionScreen extends ConsumerStatefulWidget {
   const AddTransactionScreen({super.key, this.existing});
   final TxWithCategory? existing;
@@ -59,15 +58,13 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         }
         return;
       }
-      if (_digits.isEmpty && key.startsWith('0')) return; // tidak diawali nol
+      if (_digits.isEmpty && key.startsWith('0')) return;
       final next = _digits + key;
       if (next.length <= _maxDigits) _digits = next;
     });
   }
 
   Future<void> _pickDate() async {
-    // Batasi sampai hari ini: bulan di masa depan tidak bisa dibuka di aplikasi,
-    // jadi transaksi bertanggal depan tidak akan terlihat/teredit.
     final now = DateTime.now();
     final last = DateTime(now.year, now.month, now.day);
     final first = DateTime(2020);
@@ -81,7 +78,6 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       lastDate: last,
     );
     if (picked != null) {
-      // Simpan jam saat ini agar urutan transaksi di hari yang sama tetap wajar.
       final now = DateTime.now();
       setState(() => _date = DateTime(
           picked.year, picked.month, picked.day, now.hour, now.minute));
@@ -125,8 +121,6 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       messenger.showSnackBar(SnackBar(content: Text('Gagal menyimpan: $e')));
       return;
     }
-    // Peringatan anggaran bersifat tambahan: kegagalannya tidak boleh
-    // membatalkan transaksi yang sudah tersimpan.
     final warnings = <String>[];
     for (final check in [_deficitWarning, _budgetWarning]) {
       try {
@@ -134,7 +128,6 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         if (w != null) warnings.add(w);
       } catch (_) {}
     }
-    // _saving dibiarkan true agar tombol tetap nonaktif selama animasi keluar.
     if (mounted) Navigator.of(context).pop();
     if (warnings.isNotEmpty) {
       messenger.showSnackBar(SnackBar(
@@ -144,8 +137,6 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     }
   }
 
-  /// Dipanggil SETELAH transaksi tersimpan. Pesan bila transaksi ini membuat
-  /// saldo bulannya berubah dari >= 0 menjadi minus.
   Future<String?> _deficitWarning(AppDatabase db) async {
     final startDay = ref.read(monthStartDayProvider);
     final month = periodOf(_date, startDay);
@@ -170,8 +161,6 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     return deficitCrossingMessage(balanceBefore: before, balanceAfter: after);
   }
 
-  /// Dipanggil SETELAH transaksi tersimpan. Mengembalikan pesan bila transaksi
-  /// ini membuat anggaran kategorinya naik level (>= 80% atau >= 100%).
   Future<String?> _budgetWarning(AppDatabase db) async {
     if (_type != TxType.expense) return null;
     final categoryId = _categoryId!;
@@ -184,8 +173,6 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     final end = periodEnd(month, startDay);
     final after = await db.expenseTotal(categoryId, start, end);
 
-    // Total sebelum perubahan ini = sesudah − nominal baru + nominal lama
-    // (jika versi lama transaksi ini ikut terhitung di kategori & bulan yang sama).
     var before = after - _amount;
     final old = widget.existing?.tx;
     if (old != null &&

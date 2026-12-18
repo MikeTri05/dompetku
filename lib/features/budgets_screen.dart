@@ -8,7 +8,6 @@ import '../data/database.dart';
 import '../providers.dart';
 import '../widgets/common.dart';
 
-/// Kelola anggaran bulanan per kategori pengeluaran.
 class BudgetsScreen extends ConsumerWidget {
   const BudgetsScreen({super.key});
 
@@ -181,7 +180,6 @@ class _SummaryCard extends ConsumerWidget {
   }
 }
 
-/// Bottom sheet atur/ubah/hapus anggaran satu kategori.
 Future<void> showBudgetEditor(
   BuildContext context,
   WidgetRef ref, {
@@ -308,7 +306,6 @@ class _BudgetEditorState extends ConsumerState<_BudgetEditor> {
   }
 }
 
-/// Peringatan: rencana anggaran lebih besar dari pemasukan bulan ini.
 class _OverIncomeNotice extends StatelessWidget {
   const _OverIncomeNotice(
       {required this.totalBudget, required this.income, required this.over});

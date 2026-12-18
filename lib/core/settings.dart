@@ -3,7 +3,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'period.dart';
 
-/// Preferensi pengguna yang disimpan di perangkat.
 class AppSettings {
   const AppSettings({
     this.darkMode = false,
@@ -17,20 +16,16 @@ class AppSettings {
 
   final bool darkMode;
 
-  /// 1–28. Lihat period.dart.
   final int monthStartDay;
 
   final bool reminderOn;
 
-  /// Jam pengingat harian sebagai menit sejak tengah malam.
   final int reminderMinutes;
 
   final bool introSeen;
 
-  /// Memilih "Lanjut tanpa akun" (data hanya di perangkat).
   final bool guest;
 
-  /// Pertama kali aplikasi dibuka di perangkat ini.
   final DateTime? firstUse;
 
   AppSettings copyWith({
@@ -52,7 +47,6 @@ class AppSettings {
       );
 }
 
-/// 20.00
 const kDefaultReminderMinutes = 20 * 60;
 
 const _kDark = 'darkMode';
@@ -63,7 +57,6 @@ const _kIntroSeen = 'introSeen';
 const _kFirstUse = 'firstUse';
 const _kGuest = 'guest';
 
-/// Diisi di main() lewat override, setelah SharedPreferences dimuat.
 final sharedPrefsProvider = Provider<SharedPreferences>(
     (ref) => throw UnimplementedError('sharedPrefsProvider belum di-override'));
 
@@ -76,7 +69,6 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
     var firstUse = DateTime.tryParse(p.getString(_kFirstUse) ?? '');
     if (firstUse == null) {
       firstUse = DateTime.now();
-      // Tidak perlu ditunggu; nilai di memori sudah benar.
       p.setString(_kFirstUse, firstUse.toIso8601String());
     }
     final minutes = p.getInt(_kReminderMinutes) ?? kDefaultReminderMinutes;
@@ -122,6 +114,5 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
 final settingsProvider = StateNotifierProvider<SettingsNotifier, AppSettings>(
     (ref) => SettingsNotifier(ref.watch(sharedPrefsProvider)));
 
-/// Tanggal mulai periode bulanan yang dipakai di seluruh aplikasi.
 final monthStartDayProvider =
     Provider<int>((ref) => ref.watch(settingsProvider).monthStartDay);

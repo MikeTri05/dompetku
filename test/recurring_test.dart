@@ -15,8 +15,8 @@ void main() {
       expect(occurrenceDate(first, 1), DateTime(2027, 2, 28, 7));
       expect(occurrenceDate(first, 2), DateTime(2027, 3, 31, 7));
       expect(occurrenceDate(first, 3), DateTime(2027, 4, 30, 7));
-      expect(occurrenceDate(DateTime(2028, 1, 30), 1),
-          DateTime(2028, 2, 29, 7)); // kabisat
+      expect(
+          occurrenceDate(DateTime(2028, 1, 30), 1), DateTime(2028, 2, 29, 7));
     });
   });
 
@@ -43,7 +43,7 @@ void main() {
         () {
       final due = dueOccurrences(
           firstDate: DateTime(2026, 9, 1),
-          generatedCount: 1, // Sep sudah
+          generatedCount: 1,
           now: DateTime(2026, 12, 5));
       expect(due, [
         DateTime(2026, 10, 1, 7),
@@ -68,15 +68,15 @@ void main() {
             firstDate: first,
             generatedCount: 2,
             now: DateTime(2026, 12, 5, 20)),
-        6); // 5 Des = indeks 6
+        6);
     expect(
         firstIndexFromToday(
             firstDate: first, generatedCount: 2, now: DateTime(2026, 12, 6)),
-        7); // 5 Jan
+        7);
     expect(
         firstIndexFromToday(
             firstDate: first, generatedCount: 9, now: DateTime(2026, 12, 6)),
-        9); // tidak pernah mundur
+        9);
   });
 
   test('scheduleLabel', () {

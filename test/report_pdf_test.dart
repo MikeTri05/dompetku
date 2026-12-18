@@ -107,12 +107,10 @@ void main() {
     final big = await buildMonthlyReportPdf(sample(extra: 60),
         regular: regular, bold: bold);
     expect(String.fromCharCodes(big.take(5)), '%PDF-');
-    // Hitung halaman dari objek /Type /Page (bukan /Pages).
     final text = String.fromCharCodes(big);
     final pages = RegExp(r'/Type\s*/Page[^s]').allMatches(text).length;
     expect(pages, greaterThan(1));
 
-    // Simpan contoh untuk diperiksa secara visual bila diminta.
     final out = Platform.environment['DOMPETKU_PDF_OUT'];
     if (out != null) {
       File('$out/laporan-contoh.pdf').writeAsBytesSync(small);

@@ -12,7 +12,6 @@ import 'categories_screen.dart';
 
 final _dateFmt = DateFormat('d MMM y', 'id_ID');
 
-/// Daftar aturan transaksi berulang.
 class RecurringScreen extends ConsumerWidget {
   const RecurringScreen({super.key});
 
@@ -196,7 +195,6 @@ class _RuleTile extends ConsumerWidget {
   }
 }
 
-/// Tambah / ubah satu aturan berulang.
 class RecurringEditorScreen extends ConsumerStatefulWidget {
   const RecurringEditorScreen({super.key, this.existing});
   final RecurringWithCategory? existing;
@@ -230,9 +228,6 @@ class _RecurringEditorScreenState extends ConsumerState<RecurringEditorScreen> {
     _type = r?.type ?? TxType.expense;
     _categoryId = r?.categoryId;
     var next = widget.existing?.nextDate;
-    // Aturan yang dijeda (atau belum sempat dicatat) bisa punya "berikutnya"
-    // di masa lalu. Tampilkan kejadian berikutnya yang tetap sesuai jadwal,
-    // agar menyimpan tanpa mengubah tanggal tidak menggeser jadwalnya.
     if (r != null && next != null && dateOnly(next).isBefore(_today())) {
       next = occurrenceDate(
           r.firstDate,
@@ -262,7 +257,6 @@ class _RecurringEditorScreenState extends ConsumerState<RecurringEditorScreen> {
       context: context,
       initialDate: _nextDate,
       firstDate: today,
-      // Jaga initialDate <= lastDate (mis. jadwal dari backup lebih jauh).
       lastDate: _nextDate.isAfter(yearAhead) ? _nextDate : yearAhead,
       helpText: 'Tanggal transaksi berikutnya',
     );
@@ -304,7 +298,6 @@ class _RecurringEditorScreenState extends ConsumerState<RecurringEditorScreen> {
           note: note,
         );
       }
-      // Jika tanggalnya hari ini, langsung catat.
       final n = await db.generateDueRecurring(DateTime.now());
       if (n > 0) {
         messenger.showSnackBar(

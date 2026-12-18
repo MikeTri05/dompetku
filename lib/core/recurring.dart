@@ -1,15 +1,9 @@
 import 'dart:math' as math;
 
-/// Jam pencatatan transaksi berulang (agar urut wajar di hari yang sama).
 const kRecurringHour = 7;
 
-/// Batas pengaman jumlah kejadian yang dicatat sekaligus per aturan
-/// (mis. aplikasi tidak dibuka bertahun-tahun).
 const kMaxCatchUp = 120;
 
-/// Tanggal kejadian ke-[index] (0 = [firstDate]) untuk aturan bulanan.
-/// Hari mengikuti [firstDate].day; bila bulan itu lebih pendek, dipakai hari
-/// terakhirnya (31 Jan -> 28/29 Feb -> 31 Mar).
 DateTime occurrenceDate(DateTime firstDate, int index) {
   final y = firstDate.year;
   final m = firstDate.month + index;
@@ -17,8 +11,6 @@ DateTime occurrenceDate(DateTime firstDate, int index) {
   return DateTime(y, m, math.min(firstDate.day, lastDay), kRecurringHour);
 }
 
-/// Kejadian yang sudah jatuh tempo (tanggalnya <= hari ini) dan belum dicatat,
-/// mulai dari indeks [generatedCount].
 List<DateTime> dueOccurrences(
     {required DateTime firstDate,
     required int generatedCount,
@@ -33,8 +25,6 @@ List<DateTime> dueOccurrences(
   return result;
 }
 
-/// Indeks kejadian pertama yang tanggalnya >= hari ini. Dipakai saat aturan
-/// yang dijeda diaktifkan kembali: bulan-bulan yang terlewat tidak ditagih.
 int firstIndexFromToday(
     {required DateTime firstDate,
     required int generatedCount,
@@ -48,7 +38,6 @@ int firstIndexFromToday(
   }
 }
 
-/// "Setiap tanggal 25", "Setiap tanggal 31 (atau hari terakhir bulan)"
 String scheduleLabel(DateTime firstDate) {
   final day = firstDate.day;
   return day >= 29

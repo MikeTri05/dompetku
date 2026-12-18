@@ -7,7 +7,6 @@ part 'database.g.dart';
 
 enum TxType { income, expense }
 
-// Nama data class diganti agar tidak bentrok dengan `Category` milik Flutter.
 @DataClassName('CategoryEntry')
 class Categories extends Table {
   IntColumn get id => integer().autoIncrement()();
@@ -20,7 +19,6 @@ class Categories extends Table {
 class Transactions extends Table {
   IntColumn get id => integer().autoIncrement()();
 
-  /// Nominal dalam rupiah, selalu positif. Pakai int, bukan double.
   IntColumn get amount => integer()();
   IntColumn get type => intEnum<TxType>()();
   IntColumn get categoryId =>
@@ -29,21 +27,17 @@ class Transactions extends Table {
   TextColumn get note => text().nullable()();
 }
 
-/// Anggaran (batas pengeluaran) bulanan per kategori pengeluaran.
-/// Satu baris per kategori; berlaku sama untuk setiap bulan.
 @DataClassName('BudgetEntry')
 class Budgets extends Table {
   IntColumn get categoryId => integer().customConstraint(
       'NOT NULL REFERENCES categories(id) ON DELETE CASCADE')();
 
-  /// Batas per bulan dalam rupiah, selalu > 0.
   IntColumn get amount => integer()();
 
   @override
   Set<Column> get primaryKey => {categoryId};
 }
 
-/// Aturan transaksi berulang bulanan.
 @DataClassName('RecurringEntry')
 class RecurringRules extends Table {
   IntColumn get id => integer().autoIncrement()();
@@ -53,10 +47,8 @@ class RecurringRules extends Table {
       integer().customConstraint('NOT NULL REFERENCES categories(id)')();
   TextColumn get note => text().nullable()();
 
-  /// Kejadian pertama; harinya menentukan tanggal setiap bulan.
   DateTimeColumn get firstDate => dateTime()();
 
-  /// Jumlah kejadian (sejak [firstDate]) yang sudah dicatat sebagai transaksi.
   IntColumn get generatedCount => integer().withDefault(const Constant(0))();
   BoolColumn get active => boolean().withDefault(const Constant(true))();
 }
@@ -66,7 +58,6 @@ class RecurringWithCategory {
   final RecurringEntry rule;
   final CategoryEntry category;
 
-  /// Tanggal kejadian berikutnya yang belum dicatat.
   DateTime get nextDate => occurrenceDate(rule.firstDate, rule.generatedCount);
 }
 
@@ -94,8 +85,6 @@ class AppDatabase extends _$AppDatabase {
       : super(executor ??
             driftDatabase(
               name: 'dompetku',
-              // Untuk web (Chrome): file ini ada di folder web/, versinya harus cocok
-              // dengan package sqlite3 & drift di pubspec.lock.
               web: DriftWebOptions(
                 sqlite3Wasm: Uri.parse('sqlite3.wasm'),
                 driftWorker: Uri.parse('drift_worker.js'),
@@ -103,11 +92,6 @@ class AppDatabase extends _$AppDatabase {
             ));
 
   @override
-
-  /// Riwayat skema:
-  /// 1 — categories, transactions
-  /// 2 — tambah tabel budgets
-  /// 3 — tambah tabel recurring_rules
   int get schemaVersion => 3;
 
   @override
@@ -117,7 +101,6 @@ class AppDatabase extends _$AppDatabase {
           await _seedCategories();
         },
         onUpgrade: (m, from, to) async {
-          // Hanya MENAMBAH; jangan pernah menghapus/membuat ulang tabel yang berisi data pengguna.
           if (from < 2) {
             await m.createTable(budgets);
           }
@@ -130,7 +113,6 @@ class AppDatabase extends _$AppDatabase {
         },
       );
 
-  /// Hapus SEMUA data lalu kembalikan kategori bawaan (mis. saat keluar akun).
   Future<void> resetAllData() => transaction(() async {
         await delete(budgets).go();
         await delete(recurringRules).go();
@@ -139,8 +121,6 @@ class AppDatabase extends _$AppDatabase {
         await _seedCategories();
       });
 
-  /// True bila pengguna sudah mencatat sesuatu (transaksi, anggaran, atau
-  /// transaksi berulang). Kategori bawaan saja tidak dihitung.
   Future<bool> hasUserData() async {
     Future<int> count(TableInfo t) async {
       final c = countAll();
@@ -179,8 +159,6 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
-  // ---------- Kategori ----------
-
   Stream<List<CategoryEntry>> watchCategories(TxType type) {
     return (select(categories)
           ..where((c) => c.type.equalsValue(type))
@@ -188,7 +166,6 @@ class AppDatabase extends _$AppDatabase {
         .watch();
   }
 
-  /// Jumlah semua kategori (pemasukan + pengeluaran).
   Stream<int> watchCategoryCount() {
     final count = categories.id.count();
     return (selectOnly(categories)..addColumns([count]))
@@ -204,7 +181,6 @@ class AppDatabase extends _$AppDatabase {
       (update(categories)..where((c) => c.id.equals(id)))
           .write(CategoriesCompanion(name: Value(name), color: Value(color)));
 
-  /// True jika kategori dipakai transaksi atau aturan berulang.
   Future<bool> categoryInUse(int id) async {
     final txCount = transactions.id.count();
     final tx = await (selectOnly(transactions)
@@ -223,15 +199,12 @@ class AppDatabase extends _$AppDatabase {
   Future<void> deleteCategory(int id) =>
       (delete(categories)..where((c) => c.id.equals(id))).go();
 
-  // ---------- Anggaran ----------
-
   Stream<List<BudgetEntry>> watchBudgets() => select(budgets).watch();
 
   Future<BudgetEntry?> getBudget(int categoryId) =>
       (select(budgets)..where((b) => b.categoryId.equals(categoryId)))
           .getSingleOrNull();
 
-  /// Membuat atau mengganti anggaran kategori. [amount] harus > 0.
   Future<void> setBudget(int categoryId, int amount) {
     if (amount <= 0) {
       throw ArgumentError.value(amount, 'amount', 'harus lebih dari 0');
@@ -243,7 +216,6 @@ class AppDatabase extends _$AppDatabase {
   Future<void> removeBudget(int categoryId) =>
       (delete(budgets)..where((b) => b.categoryId.equals(categoryId))).go();
 
-  /// Total pengeluaran satu kategori dalam rentang [start, end).
   Future<int> expenseTotal(int categoryId, DateTime start, DateTime end) async {
     final total = transactions.amount.sum();
     final row = await (selectOnly(transactions)
@@ -256,7 +228,6 @@ class AppDatabase extends _$AppDatabase {
     return row.read(total) ?? 0;
   }
 
-  /// Saldo (pemasukan − pengeluaran) dalam rentang [start, end).
   Future<int> balance(DateTime start, DateTime end) async {
     final row = await customSelect(
       'SELECT COALESCE(SUM(CASE WHEN type = ? THEN amount ELSE -amount END), 0) AS b '
@@ -270,8 +241,6 @@ class AppDatabase extends _$AppDatabase {
     ).getSingle();
     return row.read<int>('b');
   }
-
-  // ---------- Transaksi berulang ----------
 
   Stream<List<RecurringWithCategory>> watchRecurring() {
     final query = select(recurringRules).join([
@@ -299,8 +268,6 @@ class AppDatabase extends _$AppDatabase {
         note: Value(note),
       ));
 
-  /// Ubah aturan. Bila [nextDate] diisi, jadwal dimulai ulang dari tanggal itu
-  /// (kejadian yang sudah tercatat tidak diubah).
   Future<void> updateRecurring(
     int id, {
     required int amount,
@@ -324,8 +291,6 @@ class AppDatabase extends _$AppDatabase {
   Future<void> deleteRecurring(int id) =>
       (delete(recurringRules)..where((r) => r.id.equals(id))).go();
 
-  /// Jeda / lanjutkan. Saat dilanjutkan, bulan-bulan yang terlewat selama
-  /// dijeda dilewati (tidak dicatat).
   Future<void> setRecurringActive(int id, bool active,
       {required DateTime now}) {
     return transaction(() async {
@@ -346,9 +311,6 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
-  /// Catat semua kejadian aturan aktif yang sudah jatuh tempo. Atomik: setiap
-  /// transaksi yang dibuat dan penambahan generatedCount terjadi bersamaan,
-  /// sehingga tidak pernah tercatat dua kali. Mengembalikan jumlah transaksi.
   Future<int> generateDueRecurring(DateTime now) {
     return transaction(() async {
       final rules = await (select(recurringRules)
@@ -379,14 +341,12 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
-  /// Tanggal semua transaksi (untuk daftar bulan yang punya data).
   Future<List<DateTime>> transactionDates() async {
     final rows =
         await (selectOnly(transactions)..addColumns([transactions.date])).get();
     return [for (final r in rows) r.read(transactions.date)!];
   }
 
-  /// Tanggal transaksi paling awal, null bila belum ada transaksi.
   Stream<DateTime?> watchFirstTransactionDate() {
     final first = transactions.date.min();
     return (selectOnly(transactions)..addColumns([first]))
@@ -394,9 +354,6 @@ class AppDatabase extends _$AppDatabase {
         .watchSingle();
   }
 
-  // ---------- Transaksi ----------
-
-  /// Transaksi dalam rentang [start, end), terbaru dulu.
   Stream<List<TxWithCategory>> watchTransactions(DateTime start, DateTime end) {
     final query = select(transactions).join([
       innerJoin(categories, categories.id.equalsExp(transactions.categoryId)),
@@ -414,7 +371,6 @@ class AppDatabase extends _$AppDatabase {
         .toList());
   }
 
-  /// SUM(amount) pengeluaran per kategori, GROUP BY kategori — inti dari ringkasan bulanan.
   Stream<List<CategoryTotal>> watchExpenseByCategory(
       DateTime start, DateTime end) {
     final total = transactions.amount.sum();
@@ -461,7 +417,6 @@ class AppDatabase extends _$AppDatabase {
   Future<void> deleteTransaction(int id) =>
       (delete(transactions)..where((t) => t.id.equals(id))).go();
 
-  /// Mengembalikan transaksi yang baru dihapus (tombol "Urungkan").
   Future<void> restoreTransaction(TxEntry entry) =>
       into(transactions).insert(entry);
 }

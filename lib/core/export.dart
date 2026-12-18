@@ -5,9 +5,6 @@ import 'package:intl/intl.dart';
 
 import '../data/database.dart';
 
-/// Pemisah kolom CSV. Excel berbahasa Indonesia memakai `;` sebagai pemisah
-/// daftar (karena `,` adalah pemisah desimal), jadi file langsung terbuka
-/// per kolom. Google Sheets mendeteksinya otomatis.
 const kCsvSeparator = ';';
 
 const _csvHeader = [
@@ -19,8 +16,6 @@ const _csvHeader = [
   'Catatan'
 ];
 
-/// Escape satu sel CSV (RFC 4180) dan cegah "formula injection": teks yang
-/// diawali = + - @ akan dijalankan sebagai rumus oleh Excel/Sheets.
 String csvCell(String value) {
   var v = value;
   if (v.isNotEmpty && '=+-@\t\r'.contains(v[0])) v = "'$v";
@@ -31,8 +26,6 @@ String csvCell(String value) {
   return needsQuote ? '"${v.replaceAll('"', '""')}"' : v;
 }
 
-/// CSV transaksi, urut dari yang terlama. Nominal ditulis sebagai angka bulat
-/// tanpa pemisah ribuan agar bisa langsung dijumlahkan di spreadsheet.
 String buildTransactionsCsv(List<TxWithCategory> items) {
   final sorted = [...items]..sort((a, b) {
       final c = a.tx.date.compareTo(b.tx.date);
@@ -52,16 +45,12 @@ String buildTransactionsCsv(List<TxWithCategory> items) {
         csvCell(i.tx.note ?? ''),
       ].join(kCsvSeparator),
   ];
-  // CRLF: baris baru standar CSV, dibaca benar oleh Excel di Windows.
   return '${lines.join('\r\n')}\r\n';
 }
 
-/// Teks -> byte UTF-8 dengan BOM, agar Excel tidak salah membaca huruf
-/// non-ASCII (mis. emoji atau "é" di catatan).
 Uint8List utf8WithBom(String text) =>
     Uint8List.fromList([0xEF, 0xBB, 0xBF, ...utf8.encode(text)]);
 
-/// "dompetku-transaksi-2026-12.csv", "dompetku-transaksi-semua-2026-12-05.csv"
 String csvFileName({DateTime? month, required DateTime now}) => month != null
     ? 'dompetku-transaksi-${DateFormat('yyyy-MM').format(month)}.csv'
     : 'dompetku-transaksi-semua-${DateFormat('yyyy-MM-dd').format(now)}.csv';

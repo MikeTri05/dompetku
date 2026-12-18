@@ -4,10 +4,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../core/sync_logic.dart';
 
-/// Penyimpanan snapshot data satu pengguna di Firestore:
-///
-///   users/{uid}               — meta: rev, hash, chunks, updatedAt, name
-///   users/{uid}/chunks/{i}    — potongan JSON ke-i
 class CloudStore implements SyncBackend {
   CloudStore(this._fs, this.uid);
 
@@ -34,12 +30,10 @@ class CloudStore implements SyncBackend {
   Future<CloudMeta?> fetchMeta() async =>
       _parse((await _meta.get(_server)).data());
 
-  /// Perubahan meta (mis. perangkat lain mengunggah).
   @override
   Stream<CloudMeta?> watchMeta() =>
       _meta.snapshots().map((s) => _parse(s.data()));
 
-  /// Unduh JSON lengkap untuk [meta]; diverifikasi dengan hash-nya.
   @override
   Future<String> download(CloudMeta meta) async {
     final parts = await Future.wait([
@@ -65,9 +59,6 @@ class CloudStore implements SyncBackend {
         .join();
   }
 
-  /// Unggah [json] sebagai versi baru. Bila [force] false, gagal dengan
-  /// [CloudChangedException] jika rev cloud saat ini bukan [expectedRev]
-  /// (null = cloud harus masih kosong). Mengembalikan rev baru.
   @override
   Future<String> upload(String json,
       {required String? expectedRev, bool force = false, String? name}) {

@@ -2,25 +2,19 @@ import '../data/database.dart';
 import 'format.dart';
 import 'period.dart';
 
-/// Tingkat pemakaian anggaran.
 enum BudgetLevel {
-  /// < 80%
   safe,
 
-  /// 80% – <100%
   warning,
 
-  /// >= 100% (habis atau terlampaui)
   over,
 }
 
-/// Ambang peringatan "hampir habis", dalam persen.
 const kBudgetWarningPercent = 80;
 
 BudgetLevel budgetLevel(int spent, int limit) {
   if (limit <= 0) return BudgetLevel.safe;
   if (spent >= limit) return BudgetLevel.over;
-  // Bandingkan dalam integer agar tidak ada masalah pembulatan double.
   if (spent * 100 >= limit * kBudgetWarningPercent) return BudgetLevel.warning;
   return BudgetLevel.safe;
 }
@@ -33,10 +27,8 @@ class BudgetStatus {
   final int limit;
   final int spent;
 
-  /// Rasio pemakaian, bisa > 1 jika terlampaui.
   double get ratio => limit <= 0 ? 0 : spent / limit;
 
-  /// Sisa anggaran; negatif jika terlampaui.
   int get remaining => limit - spent;
 
   int get percent => limit <= 0 ? 0 : spent * 100 ~/ limit;
@@ -44,9 +36,6 @@ class BudgetStatus {
   BudgetLevel get level => budgetLevel(spent, limit);
 }
 
-/// Gabungkan anggaran, kategori pengeluaran, dan total pengeluaran bulan ini.
-/// Anggaran yang kategorinya tidak ditemukan (mis. bukan kategori pengeluaran)
-/// diabaikan. Diurutkan dari rasio pemakaian tertinggi.
 List<BudgetStatus> buildBudgetStatuses({
   required List<BudgetEntry> budgets,
   required List<CategoryEntry> expenseCategories,
@@ -70,8 +59,6 @@ List<BudgetStatus> buildBudgetStatuses({
   return result;
 }
 
-/// Pesan peringatan jika sebuah transaksi membuat anggaran naik level
-/// (aman → hampir habis, atau → habis/terlampaui). Null jika tidak perlu.
 String? budgetCrossingMessage({
   required String categoryName,
   required int limit,
@@ -95,8 +82,6 @@ String? budgetCrossingMessage({
   }
 }
 
-/// Kontribusi satu transaksi ke saldo bulan [month]: +pemasukan, −pengeluaran,
-/// 0 jika di luar periode bulan itu (lihat period.dart).
 int balanceContribution(
     {required TxType type,
     required int amount,
@@ -107,15 +92,12 @@ int balanceContribution(
   return type == TxType.income ? amount : -amount;
 }
 
-/// Pesan bila saldo bulan berubah dari >= 0 menjadi minus. Null jika tidak.
 String? deficitCrossingMessage(
     {required int balanceBefore, required int balanceAfter}) {
   if (balanceBefore < 0 || balanceAfter >= 0) return null;
   return 'Pengeluaran bulan ini melebihi pemasukan · saldo −${formatRupiah(-balanceAfter)}';
 }
 
-/// Selisih bila total anggaran melebihi pemasukan bulan ini; null jika tidak
-/// relevan (belum ada pemasukan tercatat, atau anggaran masih tertutup).
 int? budgetOverIncome({required int totalBudget, required int income}) {
   if (income <= 0 || totalBudget <= income) return null;
   return totalBudget - income;

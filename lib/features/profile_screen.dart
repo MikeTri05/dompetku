@@ -372,7 +372,6 @@ Future<void> _pickStartDay(BuildContext context, WidgetRef ref) async {
   }
 }
 
-/// Kartu berisi beberapa baris menu yang dipisah garis tipis.
 class _MenuCard extends StatelessWidget {
   const _MenuCard({required this.children});
   final List<Widget> children;
@@ -405,10 +404,8 @@ class _MenuTile extends StatelessWidget {
   final VoidCallback onTap;
   final String? subtitle;
 
-  /// Aksi berbahaya (mis. Keluar): ikon & teks merah, tanpa "›".
   final bool danger;
 
-  /// Nilai kecil di kanan sebelum "›" (mis. jumlah kategori).
   final String? value;
 
   @override
@@ -454,7 +451,6 @@ class _SwitchTile extends StatelessWidget {
   final bool value;
   final ValueChanged<bool>? onChanged;
 
-  /// Ketuk baris (bukan sakelar). Default: membalik sakelar.
   final VoidCallback? onTap;
 
   @override

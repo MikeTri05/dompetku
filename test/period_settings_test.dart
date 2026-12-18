@@ -34,7 +34,6 @@ void main() {
     test('startDay di luar 1–28 dibatasi', () {
       expect(clampStartDay(0), 1);
       expect(clampStartDay(31), 28);
-      // Februari tetap aman.
       expect(periodEnd(DateTime(2027, 1), 31), DateTime(2027, 2, 28));
     });
 

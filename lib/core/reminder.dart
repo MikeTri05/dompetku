@@ -4,8 +4,6 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
-/// Pengingat harian untuk mencatat transaksi (notifikasi lokal terjadwal).
-/// Hanya tersedia di Android & iOS.
 class ReminderService {
   ReminderService._();
 
@@ -24,7 +22,6 @@ class ReminderService {
           final info = await FlutterTimezone.getLocalTimezone();
           tz.setLocalLocation(tz.getLocation(info.identifier));
         } catch (_) {
-          // Zona tidak dikenali: pakai WIB, zona mayoritas pengguna.
           tz.setLocalLocation(tz.getLocation('Asia/Jakarta'));
         }
         await _plugin.initialize(
@@ -39,7 +36,6 @@ class ReminderService {
         );
       }();
 
-  /// Minta izin notifikasi. True jika diizinkan.
   static Future<bool> requestPermission() async {
     if (!supported) return false;
     await _ensureInit();
@@ -55,8 +51,6 @@ class ReminderService {
         false;
   }
 
-  /// Jadwalkan (atau ganti) pengingat setiap hari pada [minutes] menit
-  /// setelah tengah malam.
   static Future<void> schedule(int minutes) async {
     if (!supported) return;
     await _ensureInit();
@@ -81,7 +75,6 @@ class ReminderService {
         ),
         iOS: DarwinNotificationDetails(),
       ),
-      // Tidak butuh izin alarm tepat waktu; selisih beberapa menit tidak masalah.
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       matchDateTimeComponents: DateTimeComponents.time,
     );

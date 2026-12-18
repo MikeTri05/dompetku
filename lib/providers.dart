@@ -14,17 +14,12 @@ final databaseProvider = Provider<AppDatabase>((ref) {
   return db;
 });
 
-/// Tab aktif di navigasi bawah: 0 Beranda, 1 Riwayat, 2 Statistik, 3 Profil.
 final navIndexProvider = StateProvider<int>((ref) => 0);
 
-/// Periode bulan yang sedang dilihat (selalu tanggal 1 bulan label periodenya,
-/// lihat core/period.dart). Kembali ke periode berjalan bila tanggal mulai
-/// bulan diubah.
 final selectedMonthProvider = StateProvider<DateTime>((ref) {
   return periodOf(DateTime.now(), ref.watch(monthStartDayProvider));
 });
 
-/// [awal, akhir) periode yang sedang dilihat.
 final selectedRangeProvider = Provider<(DateTime, DateTime)>((ref) {
   final month = ref.watch(selectedMonthProvider);
   final startDay = ref.watch(monthStartDayProvider);
@@ -73,7 +68,6 @@ class MonthTotals {
   final int expense;
 }
 
-/// Total masuk/keluar 6 bulan terakhir (sampai bulan yang dipilih) untuk layar Statistik.
 final lastSixMonthsProvider = StreamProvider<List<MonthTotals>>((ref) {
   final db = ref.watch(databaseProvider);
   final month = ref.watch(selectedMonthProvider);
@@ -109,7 +103,6 @@ final budgetsProvider = StreamProvider<List<BudgetEntry>>((ref) {
   return ref.watch(databaseProvider).watchBudgets();
 });
 
-/// Status anggaran untuk bulan yang dipilih, urut dari yang paling terpakai.
 final budgetStatusProvider = Provider<AsyncValue<List<BudgetStatus>>>((ref) {
   final budgets = ref.watch(budgetsProvider);
   final categories = ref.watch(categoriesProvider(TxType.expense));
@@ -117,8 +110,6 @@ final budgetStatusProvider = Provider<AsyncValue<List<BudgetStatus>>>((ref) {
   for (final v in [budgets, categories, totals]) {
     if (v.hasError) return AsyncValue.error(v.error!, v.stackTrace!);
   }
-  // isLoading juga true saat memuat ulang dengan nilai lama (mis. ganti bulan);
-  // jangan gabungkan total bulan lama dengan label bulan baru.
   if ([budgets, categories, totals].any((v) => v.isLoading || !v.hasValue)) {
     return const AsyncValue.loading();
   }
@@ -136,8 +127,6 @@ final recurringProvider = StreamProvider<List<RecurringWithCategory>>((ref) {
 final categoryCountProvider = StreamProvider<int>(
     (ref) => ref.watch(databaseProvider).watchCategoryCount());
 
-/// "Mencatat sejak": transaksi pertama atau pertama kali aplikasi dibuka,
-/// mana yang lebih awal.
 final recordingSinceProvider = StreamProvider<DateTime>((ref) {
   final firstUse =
       ref.watch(settingsProvider.select((s) => s.firstUse)) ?? DateTime.now();

@@ -8,8 +8,6 @@ import '../data/cloud_store.dart';
 import '../data/sync_controller.dart';
 import '../providers.dart';
 
-/// True bila Firebase berhasil diinisialisasi (Android & web). Di platform
-/// lain aplikasi berjalan tanpa akun. Di-override di main().
 final firebaseReadyProvider = Provider<bool>((ref) => false);
 
 final authUserProvider = StreamProvider<User?>((ref) {
@@ -20,7 +18,6 @@ final authUserProvider = StreamProvider<User?>((ref) {
 final authUidProvider = Provider<String?>(
     (ref) => ref.watch(authUserProvider.select((u) => u.valueOrNull?.uid)));
 
-/// Nama pengguna yang masuk; null bila belum ada akun.
 final accountNameProvider = Provider<String?>((ref) {
   final u = ref.watch(authUserProvider).valueOrNull;
   if (u == null) return null;
@@ -28,7 +25,6 @@ final accountNameProvider = Provider<String?>((ref) {
   return (name == null || name.isEmpty) ? u.email?.split('@').first : name;
 });
 
-/// Pengendali sinkronisasi untuk akun yang sedang masuk (null bila tidak ada).
 final syncControllerProvider = Provider<SyncController?>((ref) {
   final uid = ref.watch(authUidProvider);
   if (uid == null) return null;
@@ -53,8 +49,6 @@ final syncStatusProvider = StreamProvider<SyncStatus?>((ref) async* {
   yield* c.stream;
 });
 
-/// Keluar akun: sinkron terakhir, konfirmasi, lalu hapus data dari perangkat
-/// ini (data tetap aman di akun).
 Future<void> signOut(BuildContext context, WidgetRef ref) async {
   final messenger = ScaffoldMessenger.of(context);
   final controller = ref.read(syncControllerProvider);
@@ -100,7 +94,6 @@ Future<void> signOut(BuildContext context, WidgetRef ref) async {
   if (ok != true) return;
 
   try {
-    // Keluar dulu agar pengendali sinkron berhenti sebelum data dihapus.
     await FirebaseAuth.instance.signOut();
     await ref.read(databaseProvider).resetAllData();
     await SyncController.clearLocalState(ref.read(sharedPrefsProvider));
@@ -111,7 +104,6 @@ Future<void> signOut(BuildContext context, WidgetRef ref) async {
   }
 }
 
-/// Dialog saat data perangkat & akun sama-sama berubah.
 Future<void> showSyncConflictDialog(
     BuildContext context, SyncController controller) async {
   final keepCloud = await showDialog<bool>(

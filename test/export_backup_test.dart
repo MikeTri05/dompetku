@@ -108,7 +108,6 @@ void main() {
 
       final target = AppDatabase(NativeDatabase.memory());
       addTearDown(target.close);
-      // Perangkat baru: sudah punya kategori bawaan + satu transaksi lain.
       final t = (await target.watchCategories(TxType.expense).first).first;
       await target.addTransaction(
           amount: 1,
@@ -153,8 +152,6 @@ void main() {
       final before =
           jsonEncode((await db.createBackup(now: DateTime(2026))).toJson());
 
-      // Lolos dari decode() tidak mungkin, jadi bangun manual: transaksi
-      // menunjuk kategori yang tidak ada -> FOREIGN KEY gagal saat insert.
       final broken = BackupData(
         exportedAt: null,
         categories: [cat(1, 'Makan')],
@@ -262,7 +259,7 @@ void main() {
               'id': 1,
               'amount': 1,
               'type': 'income',
-              'categoryId': 1, // Makan = pengeluaran
+              'categoryId': 1,
               'firstDate': '2027-01-25T00:00:00.000',
               'generatedCount': 0,
               'active': true,
