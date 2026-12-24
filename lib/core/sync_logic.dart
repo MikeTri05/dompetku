@@ -51,11 +51,8 @@ class LocalSyncState {
 
 enum SyncAction {
   none,
-
   upload,
-
   download,
-
   conflict,
 }
 
