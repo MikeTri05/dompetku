@@ -1,13 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
 import '../core/sync_logic.dart';
 import 'backup.dart';
 import 'database.dart';
-
 enum SyncPhase { idle, syncing, offline, conflict }
 
 class SyncStatus {
@@ -19,7 +16,6 @@ class SyncStatus {
 
   final SyncPhase phase;
   final DateTime? lastSyncedAt;
-
   final String? error;
 
   SyncStatus copyWith(
