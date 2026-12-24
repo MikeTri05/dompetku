@@ -1,12 +1,9 @@
 import 'dart:math';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
-
 import '../core/sync_logic.dart';
 
 class CloudStore implements SyncBackend {
   CloudStore(this._fs, this.uid);
-
   final FirebaseFirestore _fs;
   final String uid;
 
