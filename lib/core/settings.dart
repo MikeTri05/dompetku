@@ -15,17 +15,11 @@ class AppSettings {
   });
 
   final bool darkMode;
-
   final int monthStartDay;
-
   final bool reminderOn;
-
   final int reminderMinutes;
-
   final bool introSeen;
-
   final bool guest;
-
   final DateTime? firstUse;
 
   AppSettings copyWith({
