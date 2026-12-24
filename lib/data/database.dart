@@ -1,10 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
-
 import '../core/recurring.dart';
-
 part 'database.g.dart';
-
 enum TxType { income, expense }
 
 @DataClassName('CategoryEntry')
