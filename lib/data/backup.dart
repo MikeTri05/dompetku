@@ -1,11 +1,8 @@
 import 'dart:convert';
-
 import 'package:drift/drift.dart';
-
 import 'database.dart';
 
 const kBackupFormat = 'dompetku-backup';
-
 const kBackupVersion = 2;
 
 class BackupData {
