@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import '../core/theme.dart';
 import '../data/sync_controller.dart';
 import '../providers.dart';
